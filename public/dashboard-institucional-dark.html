@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGA — Dashboard Institucional (Modo Oscuro)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* 1. Colores de la Interfaz (UI) — Escala de Grises Oscura (no negro) */
+            --ui-bg-main: #1E2024;          /* Gris carbón medio-oscuro */
+            --ui-bg-surface: #26292E;       /* Gris grafito para tarjetas y sidebar */
+            --ui-bg-subtle: #2F3339;        /* Gris medio para sub-contenedores */
+            --ui-border: #3C4149;           /* Borde gris neutro */
+
+            /* Color Primario (Identidad y Navegación) */
+            --inst-primary: #003399;        /* Azul Institucional base */
+            --inst-primary-light: #2563EB;
+            --inst-text-bright: #7BA8FF;    /* Azul institucional con contraste > 6:1 sobre gris */
+            --inst-primary-soft: rgba(123, 168, 255, 0.14);
+            --inst-primary-shadow: rgba(0, 0, 0, 0.35);
+
+            /* Colores de Acento (Detalles específicos) */
+            --inst-yellow: #FCD116;
+            --inst-red: #CE1126;
+
+            /* 2. Estados del sistema (Estándar de Usabilidad) */
+            --status-success: #28A745;
+            --status-success-text: #4ADE80;
+            --status-success-soft: rgba(40, 167, 69, 0.16);
+            --status-warning: #FFC107;
+            --status-warning-text: #FFD43B;
+            --status-warning-soft: rgba(255, 193, 7, 0.16);
+            --status-danger: #DC3545;
+
+            /* 3. Tipografía y Textos evaluados sobre escala de grises */
+            --text-primary: #E8EAED;        /* Gris muy claro (suave, evita #FFFFFF puro) */
+            --text-secondary: #9AA0A6;      /* Gris medio neutro (contraste WCAG AA) */
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--ui-bg-main);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .text-main {
+            color: var(--text-primary);
+        }
+
+        .text-muted {
+            color: var(--text-secondary);
+        }
+
+        .text-inst {
+            color: var(--inst-text-bright);
+        }
+
+        .btn-inst {
+            background: linear-gradient(135deg, var(--inst-primary) 0%, var(--inst-primary-light) 100%);
+            color: #FFFFFF;
+            box-shadow: 0 4px 14px -3px var(--inst-primary-shadow);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-inst:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px -4px var(--inst-primary-shadow);
+        }
+
+        .card-modern {
+            background-color: var(--ui-bg-surface);
+            border: 1px solid var(--ui-border);
+            box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.35);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        /* Opción Minimalista con Acento */
+        .card-kpi {
+            border-top: 3px solid var(--inst-primary-light);
+        }
+
+        .card-kpi-success {
+            border-top: 3px solid var(--status-success);
+        }
+
+        .card-kpi-warning {
+            border-top: 3px solid var(--status-warning);
+        }
+
+        .card-kpi:hover {
+            transform: translateY(-2px);
+            border-color: rgba(122, 167, 255, 0.28);
+            box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
+        }
+
+        .nav-active {
+            background: var(--inst-primary-soft);
+            color: #93B8FF;
+            font-weight: 700;
+            box-shadow: inset 3px 0 0 0 #3B76F6;
+            border-radius: 0.65rem;
+        }
+
+        .nav-item {
+            color: var(--text-secondary);
+            transition: all 0.15s ease;
+        }
+
+        .nav-item:hover {
+            background-color: var(--ui-bg-subtle);
+            color: var(--text-primary);
+        }
+
+        /* Cintillo tricolor institucional delgado con 8 estrellas */
+        .tricolor-ribbon {
+            display: flex;
+            height: 4px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .tricolor-ribbon>span:nth-child(1) {
+            background-color: var(--inst-yellow);
+            flex: 1;
+        }
+
+        .tricolor-ribbon>span:nth-child(2) {
+            background-color: var(--inst-primary);
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-evenly;
+            padding: 0 8%;
+        }
+
+        .tricolor-ribbon .tricolor-star {
+            width: 6px;
+            height: 2px;
+            border-radius: 9999px;
+            background-color: #FFFFFF;
+            flex-shrink: 0;
+        }
+
+        .tricolor-ribbon>span:nth-child(3) {
+            background-color: var(--inst-red);
+            flex: 1;
+        }
+
+        .kpi-icon-primary {
+            background-color: var(--inst-primary-soft);
+            color: var(--inst-text-bright);
+            box-shadow: inset 0 0 0 1px rgba(122, 167, 255, 0.14);
+        }
+
+        .kpi-icon-success {
+            background-color: var(--status-success-soft);
+            color: var(--status-success-text);
+            box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.16);
+        }
+
+        .kpi-icon-warning {
+            background-color: var(--status-warning-soft);
+            color: var(--status-warning-text);
+            box-shadow: inset 0 0 0 1px rgba(255, 212, 59, 0.18);
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Sidebar contraído / expandido en escritorio */
+        #sidebar {
+            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #sidebar.sidebar-collapsed {
+            width: 76px;
+        }
+
+        #sidebar.sidebar-collapsed .sidebar-hide,
+        #sidebar.sidebar-collapsed .sidebar-section-title,
+        #sidebar.sidebar-collapsed .nav-chevron {
+            display: none;
+        }
+
+        #sidebar.sidebar-collapsed .sidebar-header {
+            justify-content: center;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+        }
+
+        #sidebar.sidebar-collapsed .sidebar-logo-wrap {
+            display: none;
+        }
+
+        #sidebar.sidebar-collapsed .nav-link {
+            justify-content: center;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+        }
+
+        #sidebar.sidebar-collapsed .nav-link-inner {
+            justify-content: center;
+        }
+
+        #sidebar.sidebar-collapsed #sidebarToggleIcon {
+            transform: rotate(180deg);
+        }
+
+        /* Estilos exclusivos de navegación móvil (Escala de Grises) */
+        .mobile-glass-nav {
+            background: rgba(38, 41, 46, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--ui-border);
+            box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.45);
+        }
+
+        .mobile-tab {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body.menu-open {
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex">
+
+    <!-- Sidebar (solo escritorio/tablet) -->
+    <aside id="sidebar" class="hidden md:flex w-64 bg-[#26292E] border-r border-[#3C4149] flex-col justify-between shrink-0">
+        <div>
+            <!-- Logo Institucional + Botón Contraer/Expandir -->
+            <div class="sidebar-header px-5 pt-4 pb-3.5 flex items-center justify-between gap-2">
+                <div class="sidebar-logo-wrap flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl btn-inst flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <div class="sidebar-hide min-w-0">
+                        <div class="font-extrabold text-main text-base leading-none tracking-tight">SGA</div>
+                        <div class="text-[10px] font-semibold text-muted tracking-widest uppercase mt-1 truncate">Gestión Académica</div>
+                    </div>
+                </div>
+
+                <!-- Botón para contraer / expandir el menú en escritorio -->
+                <button id="sidebarToggle" type="button" onclick="toggleSidebar()"
+                    title="Contraer / Expandir menú"
+                    class="hidden lg:inline-flex w-8 h-8 rounded-lg border border-[#3C4149] bg-[#2F3339] text-muted hover:text-inst hover:border-[#7AA7FF]/40 items-center justify-center transition shrink-0">
+                    <svg id="sidebarToggleIcon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Menú de navegación -->
+            <nav class="px-3.5 space-y-4 text-[13.5px] font-medium mt-2">
+                <div>
+                    <div class="sidebar-section-title px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-[#94A3B8]/60">Principal</div>
+                    <div class="space-y-0.5">
+                        <a href="#" title="Dashboard" class="nav-link nav-active flex items-center gap-3 px-3.5 py-2 rounded-xl">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                            </svg>
+                            <span class="sidebar-hide">Dashboard</span>
+                        </a>
+                        <a href="#" title="Estudiantes" class="nav-link nav-item flex items-center justify-between px-3.5 py-2 rounded-xl">
+                            <span class="nav-link-inner flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                                    <circle cx="9" cy="7" r="4" />
+                                </svg>
+                                <span class="sidebar-hide">Estudiantes</span>
+                            </span>
+                            <svg class="nav-chevron w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M6 9l6 6 6-6" />
+                            </svg>
+                        </a>
+                        <a href="#" title="Asistencia" class="nav-link nav-item flex items-center gap-3 px-3.5 py-2 rounded-xl">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span class="sidebar-hide">Asistencia</span>
+                        </a>
+                        <a href="#" title="Calificaciones" class="nav-link nav-item flex items-center justify-between px-3.5 py-2 rounded-xl">
+                            <span class="nav-link-inner flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                                </svg>
+                                <span class="sidebar-hide">Calificaciones</span>
+                            </span>
+                            <svg class="nav-chevron w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M6 9l6 6 6-6" />
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="sidebar-section-title px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-[#94A3B8]/60">Académico</div>
+                    <div class="space-y-0.5">
+                        <a href="#" title="Planificación" class="nav-link nav-item flex items-center justify-between px-3.5 py-2 rounded-xl">
+                            <span class="nav-link-inner flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                                    <path d="M16 2v4M8 2v4M3 10h18" />
+                                </svg>
+                                <span class="sidebar-hide">Planificación</span>
+                            </span>
+                            <svg class="nav-chevron w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M6 9l6 6 6-6" />
+                            </svg>
+                        </a>
+                        <a href="#" title="Reportes" class="nav-link nav-item flex items-center gap-3 px-3.5 py-2 rounded-xl">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <path d="M18 20V10M12 20V4M6 20v-6" />
+                            </svg>
+                            <span class="sidebar-hide">Reportes</span>
+                        </a>
+                        <a href="#" title="Estadísticas" class="nav-link nav-item flex items-center gap-3 px-3.5 py-2 rounded-xl">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                <path d="M3 3v18h18M7 16l4-4 4 4 5-6" />
+                            </svg>
+                            <span class="sidebar-hide">Estadísticas</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="sidebar-section-title px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-[#94A3B8]/60">Sistema</div>
+                    <div class="space-y-0.5">
+                        <a href="#" title="Importación" class="nav-link nav-item flex items-center justify-between px-3.5 py-2 rounded-xl">
+                            <span class="nav-link-inner flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                </svg>
+                                <span class="sidebar-hide">Importación</span>
+                            </span>
+                            <svg class="nav-chevron w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M6 9l6 6 6-6" />
+                            </svg>
+                        </a>
+                        <a href="#" title="Administración" class="nav-link nav-item flex items-center justify-between px-3.5 py-2 rounded-xl">
+                            <span class="nav-link-inner flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197" />
+                                </svg>
+                                <span class="sidebar-hide">Administración</span>
+                            </span>
+                            <svg class="nav-chevron w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M6 9l6 6 6-6" />
+                            </svg>
+                        </a>
+                        <a href="#" title="Configuración" class="nav-link nav-item flex items-center justify-between px-3.5 py-2 rounded-xl">
+                            <span class="nav-link-inner flex items-center gap-3">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+                                </svg>
+                                <span class="sidebar-hide">Configuración</span>
+                            </span>
+                            <svg class="nav-chevron w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M6 9l6 6 6-6" />
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Pie del Sidebar: Cerrar sesión rápido -->
+        <div class="p-3.5 border-t border-[#3C4149]">
+            <button title="Cerrar Sesión"
+                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-muted hover:text-[#F87171] hover:bg-[#DC3545]/12 transition">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+                </svg>
+                <span class="sidebar-hide">Cerrar Sesión</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 pt-4 px-4 pb-28 sm:px-5 md:pb-6 lg:pt-2 lg:px-7 overflow-y-auto">
+        <!-- Barra Principal Integrada -->
+        <header class="card-modern rounded-2xl overflow-hidden mb-4 sm:mb-5 bg-[#26292E]/95 backdrop-blur-md">
+            <div class="px-3.5 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4">
+                <!-- Izquierda: Título de vista + Bienvenida -->
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div class="w-1 sm:w-1.5 h-7 sm:h-8 rounded-full bg-[#3B76F6] shrink-0"></div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-sm sm:text-base font-bold text-main leading-tight truncate">Bienvenido</h1>
+                        </div>
+                        <p class="text-[11px] sm:text-xs text-muted mt-0.5 truncate">
+                            Sistema de Gestión Académica
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Derecha: Año Activo + Sistema Online + Indicador de Usuario Logueado -->
+                <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                    <div
+                        class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2F3339] border border-[#3C4149] text-xs font-medium text-muted">
+                        <svg class="w-3.5 h-3.5 text-inst" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <path d="M16 2v4M8 2v4M3 10h18" />
+                        </svg>
+                        <span>Año: <strong class="text-main">2025-2026</strong></span>
+                    </div>
+
+                    <!-- Estado del sistema: Verde estándar (#28A745) -->
+                    <div
+                        class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#28A745]/15 text-[#4ADE80] border border-[#28A745]/30 flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-bold tracking-wide uppercase">
+                        <span class="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#28A745] opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2 bg-[#4ADE80]"></span>
+                        </span>
+                        <span>Online</span>
+                    </div>
+
+                    <!-- Usuario Logueado (Compacto en móvil, completo en escritorio) -->
+                    <div title="Administrador SGA (Superadmin)"
+                        class="flex items-center gap-2 p-0.5 sm:pl-2 sm:pr-3 sm:py-1 rounded-full bg-[#2F3339] border border-[#3C4149]">
+                        <div class="w-7 h-7 rounded-full btn-inst text-xs font-bold flex items-center justify-center shrink-0">A</div>
+                        <div class="leading-tight hidden sm:block">
+                            <div class="text-xs font-bold text-main">Administrador SGA</div>
+                            <div class="text-[10px] font-semibold text-muted uppercase tracking-wider">Superadmin</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Cintillo tricolor institucional con 8 estrellas -->
+            <div class="tricolor-ribbon">
+                <span></span>
+                <span>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                </span>
+                <span></span>
+            </div>
+        </header>
+
+        <!-- Sub-barra compacta de acciones -->
+        <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-3 sm:mb-4">
+            <div>
+                <h2 class="text-[11px] font-bold uppercase tracking-wider text-muted">Resumen Académico</h2>
+            </div>
+            <div class="flex items-center gap-2">
+                <button
+                    class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#26292E] border border-[#3C4149] text-[11px] sm:text-xs font-semibold text-main hover:border-[#7AA7FF]/40 hover:text-inst transition">
+                    Exportar Resumen
+                </button>
+                <button class="btn-inst text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span>Nuevo Registro</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Tarjetas KPI Compactas (2 columnas en móvil, 4 columnas en escritorio) -->
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5">
+            <!-- KPI 1: Primario Institucional -->
+            <div class="card-modern card-kpi rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-primary flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-md bg-[#3B76F6]/15 text-inst text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Total</span>
+                </div>
+                <div>
+                    <div class="text-[11px] font-medium text-muted truncate">Estudiantes Activos</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-main tabular-nums mt-0.5">169</div>
+                </div>
+                <div class="text-[10px] sm:text-[11px] font-semibold text-inst flex items-center gap-1 sm:gap-1.5 mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[#3C4149]">
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M3 3v18h18M7 14l4-4 4 4 5-5" />
+                    </svg>
+                    <span class="truncate">Matrícula general</span>
+                </div>
+            </div>
+
+            <!-- KPI 2: Estado Éxito (#28A745) -->
+            <div class="card-modern card-kpi card-kpi-success rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-success flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                            <circle cx="8.5" cy="7" r="4" />
+                            <path d="M20 8v6M23 11h-6" />
+                        </svg>
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-md bg-[#28A745]/15 text-[#4ADE80] text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">99.4%</span>
+                </div>
+                <div>
+                    <div class="text-[11px] font-medium text-muted truncate">Inscritos en Año</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-main tabular-nums mt-0.5">168</div>
+                </div>
+                <div class="text-[10px] sm:text-[11px] font-semibold text-[#4ADE80] flex items-center gap-1 sm:gap-1.5 mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[#3C4149]">
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span class="truncate">Año activo</span>
+                </div>
+            </div>
+
+            <!-- KPI 3: Alerta / En curso (#FFC107) -->
+            <div class="card-modern card-kpi card-kpi-warning rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-warning flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <path d="M16 2v4M8 2v4M3 10h18" />
+                        </svg>
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-md bg-[#FFC107]/15 text-[#FFD43B] text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Vigente</span>
+                </div>
+                <div>
+                    <div class="text-[11px] font-medium text-muted truncate">Año Escolar</div>
+                    <div class="text-base sm:text-xl lg:text-2xl font-extrabold text-main tabular-nums mt-0.5">2025-2026</div>
+                </div>
+                <div class="text-[10px] sm:text-[11px] font-semibold text-[#FFD43B] flex items-center gap-1 sm:gap-1.5 mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[#3C4149]">
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                    </svg>
+                    <span class="truncate">Periodo en curso</span>
+                </div>
+            </div>
+
+            <!-- KPI 4: Primario Institucional -->
+            <div class="card-modern card-kpi rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl kpi-icon-primary flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M13 4h3a2 2 0 012 2v14M2 20h3M13 20h9M10 12v.01M13 4.562v16.157a1 1 0 01-1.242.97L5 20V5.562a2 2 0 011.515-1.94l4-1A2 2 0 0113 4.561z" />
+                        </svg>
+                    </div>
+                    <span class="px-1.5 sm:px-2 py-0.5 rounded-md bg-[#3B76F6]/15 text-inst text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">Activo</span>
+                </div>
+                <div>
+                    <div class="text-[11px] font-medium text-muted truncate">Lapsos Abiertos</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-main tabular-nums mt-0.5">1</div>
+                </div>
+                <div class="text-[10px] sm:text-[11px] font-semibold text-inst flex items-center gap-1 sm:gap-1.5 mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[#3C4149]">
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    <span class="truncate">Disponibles para carga</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección inferior: Progreso y Asistencia -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- Progreso Global de Calificaciones -->
+            <div class="lg:col-span-2 card-modern rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-main">Progreso Global de Calificaciones</h3>
+                            <p class="text-xs text-muted">Avance de carga de notas en el año escolar</p>
+                        </div>
+                    </div>
+                    <a href="#" class="text-xs font-semibold text-inst px-3 py-1.5 rounded-lg hover:bg-[#3B76F6]/10 transition">
+                        Ver Calificaciones →
+                    </a>
+                </div>
+
+                <div class="space-y-3.5">
+                    <!-- 1er Lapso -->
+                    <div class="p-3.5 rounded-xl bg-[#2F3339] border border-[#3C4149]">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-xs font-bold text-main">1er Lapso</span>
+                                <span class="px-2 py-0.5 rounded-full bg-[#28A745]/15 text-[#4ADE80] text-[10px] font-bold uppercase tracking-wide">Abierto</span>
+                            </div>
+                            <div class="text-xs font-bold text-main tabular-nums">
+                                0.4% <span class="font-normal text-muted ml-1">(6 / 1513 notas)</span>
+                            </div>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-[#3C4149] overflow-hidden">
+                            <div class="h-full rounded-full bg-gradient-to-r from-[#003399] to-[#3B76F6]" style="width: 4%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 2do Lapso -->
+                    <div class="p-3.5 rounded-xl bg-[#2F3339] border border-[#3C4149]">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-xs font-bold text-main">2do Lapso</span>
+                                <span class="px-2 py-0.5 rounded-full bg-[#3C4149] text-muted text-[10px] font-bold uppercase tracking-wide">Cerrado</span>
+                            </div>
+                            <div class="text-xs font-bold text-main tabular-nums">
+                                0% <span class="font-normal text-muted ml-1">(0 / 1513 notas)</span>
+                            </div>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-[#3C4149] overflow-hidden">
+                            <div class="h-full rounded-full bg-[#64748B]" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Asistencia de Hoy -->
+            <div class="card-modern rounded-2xl p-5 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                                <circle cx="8.5" cy="7" r="4" />
+                                <path d="M17 11l2 2 4-4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-main">Asistencia de Hoy</h3>
+                            <p class="text-xs text-muted">Resumen del día</p>
+                        </div>
+                    </div>
+                    <a href="#" class="p-1.5 rounded-lg text-inst hover:bg-[#3B76F6]/10 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />
+                        </svg>
+                    </a>
+                </div>
+
+                <div class="flex-1 rounded-xl border border-dashed border-[#2F3D58] bg-[#2F3339]/60 flex flex-col items-center justify-center text-center p-5">
+                    <div class="w-11 h-11 rounded-xl bg-[#26292E] border border-[#3C4149] text-muted flex items-center justify-center mb-2.5 shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <rect x="3" y="4" width="18" height="18" rx="2" />
+                            <path d="M16 2v4M8 2v4M3 10h18" />
+                        </svg>
+                    </div>
+                    <p class="text-xs font-medium text-muted max-w-[210px] mb-2.5">
+                        No se ha registrado asistencia en el sistema el día de hoy.
+                    </p>
+                    <a href="#" class="text-xs font-semibold text-inst hover:underline">
+                        Registrar asistencia →
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- BOTÓN FLOTANTE DE ACCIÓN RÁPIDA (Solo móvil) -->
+    <button type="button" onclick="showMobileActionToast()" title="Nuevo Registro"
+        class="md:hidden fixed bottom-24 right-5 w-12 h-12 btn-inst rounded-full flex items-center justify-center z-40 active:scale-95 transition-transform">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+        </svg>
+    </button>
+
+    <!-- NAVEGACIÓN INFERIOR MÓVIL (Modo Oscuro Glassmorphism) -->
+    <nav class="md:hidden fixed bottom-4 left-4 right-4 mobile-glass-nav rounded-3xl px-5 py-3 z-40 flex justify-between items-center">
+        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center gap-0.5 text-inst w-14">
+            <div class="relative flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+                <span class="tab-dot absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-[#7AA7FF] rounded-full"></span>
+            </div>
+            <span class="tab-label text-[10px] font-bold mt-1.5">Inicio</span>
+        </a>
+
+        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center gap-0.5 text-muted hover:text-main w-14">
+            <div class="relative flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                </svg>
+            </div>
+            <span class="tab-label text-[10px] font-medium mt-1 opacity-75">Alumnos</span>
+        </a>
+
+        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center gap-0.5 text-muted hover:text-main w-14">
+            <div class="relative flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                    <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+            </div>
+            <span class="tab-label text-[10px] font-medium mt-1 opacity-75">Notas</span>
+        </a>
+
+        <button type="button" onclick="openMobileMenu()" class="flex flex-col items-center gap-0.5 text-muted hover:text-inst w-14 transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <span class="text-[10px] font-medium mt-1">Menú</span>
+        </button>
+    </nav>
+
+    <!-- OVERLAY Y DRAWER DEL MENÚ MÓVIL (Modo Oscuro) -->
+    <div id="menu-overlay" onclick="closeMobileMenu()"
+        class="md:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] hidden opacity-0 transition-opacity duration-300"></div>
+
+    <div id="mobile-menu"
+        class="md:hidden fixed inset-y-0 right-0 w-4/5 max-w-[320px] bg-[#26292E] border-l border-[#3C4149] shadow-2xl z-[70] transform translate-x-full transition-transform duration-300 flex flex-col rounded-l-3xl overflow-hidden">
+        <!-- Header del Menú Móvil -->
+        <div class="bg-[#26292E] shrink-0">
+            <div class="p-5 flex justify-between items-center">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-full btn-inst text-sm font-bold flex items-center justify-center shrink-0">A</div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-main truncate">Administrador SGA</p>
+                        <p class="text-[11px] font-semibold text-muted uppercase tracking-wider">Superadmin</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeMobileMenu()"
+                    class="w-8 h-8 rounded-full bg-[#2F3339] border border-[#3C4149] text-muted hover:text-main flex items-center justify-center transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <!-- Cintillo tricolor institucional con 8 estrellas -->
+            <div class="tricolor-ribbon">
+                <span></span>
+                <span>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                    <i class="tricolor-star"></i>
+                </span>
+                <span></span>
+            </div>
+        </div>
+
+        <!-- Contenido del Menú Móvil -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+            <section>
+                <h3 class="text-[11px] font-bold text-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <span class="w-1.5 h-3.5 rounded-full bg-[#3B76F6]"></span>
+                    Gestión Académica
+                </h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <a href="#" class="bg-[#2F3339] border border-[#3C4149] p-3 rounded-2xl flex flex-col items-center justify-center gap-2 text-center hover:border-[#7AA7FF]/40 transition">
+                        <div class="w-9 h-9 bg-[#26292E] border border-[#3C4149] rounded-xl flex items-center justify-center text-inst">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                            </svg>
+                        </div>
+                        <span class="text-xs font-semibold text-main">Estudiantes</span>
+                    </a>
+                    <a href="#" class="bg-[#2F3339] border border-[#3C4149] p-3 rounded-2xl flex flex-col items-center justify-center gap-2 text-center hover:border-[#7AA7FF]/40 transition">
+                        <div class="w-9 h-9 bg-[#26292E] border border-[#3C4149] rounded-xl flex items-center justify-center text-inst">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+                            </svg>
+                        </div>
+                        <span class="text-xs font-semibold text-main">Calificaciones</span>
+                    </a>
+                    <a href="#" class="bg-[#2F3339] border border-[#3C4149] p-3 rounded-2xl flex flex-col items-center justify-center gap-2 text-center hover:border-[#4ADE80]/40 transition">
+                        <div class="w-9 h-9 bg-[#26292E] border border-[#3C4149] rounded-xl flex items-center justify-center text-[#4ADE80]">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <span class="text-xs font-semibold text-main">Asistencia</span>
+                    </a>
+                    <a href="#" class="bg-[#2F3339] border border-[#3C4149] p-3 rounded-2xl flex flex-col items-center justify-center gap-2 text-center hover:border-[#7AA7FF]/40 transition">
+                        <div class="w-9 h-9 bg-[#26292E] border border-[#3C4149] rounded-xl flex items-center justify-center text-inst">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M18 20V10M12 20V4M6 20v-6" />
+                            </svg>
+                        </div>
+                        <span class="text-xs font-semibold text-main">Reportes</span>
+                    </a>
+                </div>
+            </section>
+
+            <section>
+                <h3 class="text-[11px] font-bold text-muted uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                    <span class="w-1.5 h-3.5 rounded-full bg-[#3B76F6]"></span>
+                    Planificación y Sistema
+                </h3>
+                <div class="space-y-1 text-sm font-medium text-muted">
+                    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#2F3339] hover:text-main transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                        <span>Planificación</span>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#2F3339] hover:text-main transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16l4-4 4 4 5-6" /></svg>
+                        <span>Estadísticas</span>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#2F3339] hover:text-main transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                        <span>Importación</span>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#2F3339] hover:text-main transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197" /></svg>
+                        <span>Administración</span>
+                    </a>
+                    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#2F3339] hover:text-main transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" /></svg>
+                        <span>Configuración</span>
+                    </a>
+                </div>
+            </section>
+
+            <section class="border-t border-[#3C4149] pt-4">
+                <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#DC3545]/15 text-[#F87171] transition text-sm font-semibold">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+                    </svg>
+                    <span>Cerrar Sesión</span>
+                </a>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('sidebar-collapsed');
+        }
+
+        function changeMobileTab(event, clickedTab) {
+            event.preventDefault();
+            document.querySelectorAll('.mobile-tab').forEach(tab => {
+                tab.classList.remove('text-inst');
+                tab.classList.add('text-muted');
+                const dot = tab.querySelector('.tab-dot');
+                if (dot) dot.remove();
+                const label = tab.querySelector('.tab-label');
+                if (label) {
+                    label.classList.remove('font-bold', 'mt-1.5');
+                    label.classList.add('font-medium', 'mt-1', 'opacity-75');
+                }
+            });
+
+            clickedTab.classList.remove('text-muted');
+            clickedTab.classList.add('text-inst');
+            const iconWrap = clickedTab.querySelector('div');
+            if (iconWrap) {
+                const dot = document.createElement('span');
+                dot.className = 'tab-dot absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-[#7AA7FF] rounded-full';
+                iconWrap.appendChild(dot);
+            }
+            const label = clickedTab.querySelector('.tab-label');
+            if (label) {
+                label.classList.remove('font-medium', 'mt-1', 'opacity-75');
+                label.classList.add('font-bold', 'mt-1.5');
+            }
+        }
+
+        const menuOverlay = document.getElementById('menu-overlay');
+        const mobileMenu = document.getElementById('mobile-menu');
+
+        function openMobileMenu() {
+            menuOverlay.classList.remove('hidden');
+            setTimeout(() => menuOverlay.classList.remove('opacity-0'), 10);
+            mobileMenu.classList.remove('translate-x-full');
+            document.body.classList.add('menu-open');
+        }
+
+        function closeMobileMenu() {
+            mobileMenu.classList.add('translate-x-full');
+            menuOverlay.classList.add('opacity-0');
+            setTimeout(() => menuOverlay.classList.add('hidden'), 300);
+            document.body.classList.remove('menu-open');
+        }
+
+        function showMobileActionToast() {
+            const toast = document.createElement('div');
+            toast.className = 'md:hidden fixed top-4 left-1/2 -translate-x-1/2 bg-[#2F3339] border border-[#3C4149] text-[#F1F3F5] text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg z-[80] transition-all duration-300 opacity-0 -translate-y-4';
+            toast.textContent = 'Acción rápida: Nuevo Registro';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.classList.remove('opacity-0', '-translate-y-4'), 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+    </script>
+</body>
+
+</html>
