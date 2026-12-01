@@ -209,17 +209,21 @@
             transform: rotate(180deg);
         }
 
-        /* Estilos exclusivos de navegación móvil */
-        .mobile-glass-nav {
-            background: rgba(255, 255, 255, 0.90);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid var(--ui-border);
-            box-shadow: 0 10px 30px -10px rgba(33, 37, 41, 0.14);
+        /* Estilos exclusivos de navegación móvil (Dock inferior sólido y diferenciado) */
+        .mobile-dock-nav {
+            background-color: #FFFFFF;
+            border-top: 1px solid #DEE2E6;
+            box-shadow: 0 -8px 28px -6px rgba(0, 51, 153, 0.12), 0 -2px 10px -4px rgba(33, 37, 41, 0.06);
         }
 
         .mobile-tab {
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 0.85rem;
+        }
+
+        .mobile-tab-active {
+            background-color: rgba(0, 51, 153, 0.09);
+            color: var(--inst-primary);
         }
 
         body.menu-open {
@@ -729,53 +733,46 @@
 
     <!-- BOTÓN FLOTANTE DE ACCIÓN RÁPIDA (Solo móvil) -->
     <button type="button" onclick="showMobileActionToast()" title="Nuevo Registro"
-        class="md:hidden fixed bottom-24 right-5 w-12 h-12 btn-inst rounded-full flex items-center justify-center z-40 active:scale-95 transition-transform">
+        class="md:hidden fixed bottom-20 right-4 w-12 h-12 btn-inst rounded-full flex items-center justify-center z-40 active:scale-95 transition-transform">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
         </svg>
     </button>
 
-    <!-- NAVEGACIÓN INFERIOR MÓVIL (Estilo Glassmorphism adaptado a SGA) -->
-    <nav class="md:hidden fixed bottom-4 left-4 right-4 mobile-glass-nav rounded-3xl px-5 py-3 z-40 flex justify-between items-center">
+    <!-- NAVEGACIÓN INFERIOR MÓVIL (Dock fijo sólido para no confundirse con tarjetas) -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 mobile-dock-nav px-3 py-2 z-40 flex justify-around items-center">
         <!-- Tab Activo: Inicio -->
-        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center gap-0.5 text-inst w-14">
-            <div class="relative flex items-center justify-center">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                </svg>
-                <span class="tab-dot absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-[#003399] rounded-full"></span>
-            </div>
-            <span class="tab-label text-[10px] font-bold mt-1.5">Inicio</span>
+        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab mobile-tab-active flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 w-16">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+            <span class="tab-label text-[10px] font-bold">Inicio</span>
         </a>
 
-        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center gap-0.5 text-muted hover:text-main w-14">
-            <div class="relative flex items-center justify-center">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                </svg>
-            </div>
-            <span class="tab-label text-[10px] font-medium mt-1 opacity-75">Alumnos</span>
+        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 text-muted hover:text-main w-16">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+            </svg>
+            <span class="tab-label text-[10px] font-medium">Alumnos</span>
         </a>
 
-        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center gap-0.5 text-muted hover:text-main w-14">
-            <div class="relative flex items-center justify-center">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                    <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                </svg>
-            </div>
-            <span class="tab-label text-[10px] font-medium mt-1 opacity-75">Notas</span>
+        <a href="#" onclick="changeMobileTab(event, this)" class="mobile-tab flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 text-muted hover:text-main w-16">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <span class="tab-label text-[10px] font-medium">Notas</span>
         </a>
 
         <!-- Botón Menú que abre el Drawer Lateral -->
-        <button type="button" onclick="openMobileMenu()" class="flex flex-col items-center gap-0.5 text-muted hover:text-inst w-14 transition-colors">
+        <button type="button" onclick="openMobileMenu()" class="mobile-tab flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 text-muted hover:text-inst w-16">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
-            <span class="text-[10px] font-medium mt-1">Menú</span>
+            <span class="text-[10px] font-medium">Menú</span>
         </button>
     </nav>
 
@@ -913,29 +910,21 @@
         function changeMobileTab(event, clickedTab) {
             event.preventDefault();
             document.querySelectorAll('.mobile-tab').forEach(tab => {
-                tab.classList.remove('text-inst');
+                tab.classList.remove('mobile-tab-active');
                 tab.classList.add('text-muted');
-                const dot = tab.querySelector('.tab-dot');
-                if (dot) dot.remove();
                 const label = tab.querySelector('.tab-label');
                 if (label) {
-                    label.classList.remove('font-bold', 'mt-1.5');
-                    label.classList.add('font-medium', 'mt-1', 'opacity-75');
+                    label.classList.remove('font-bold');
+                    label.classList.add('font-medium');
                 }
             });
 
             clickedTab.classList.remove('text-muted');
-            clickedTab.classList.add('text-inst');
-            const iconWrap = clickedTab.querySelector('div');
-            if (iconWrap) {
-                const dot = document.createElement('span');
-                dot.className = 'tab-dot absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 bg-[#003399] rounded-full';
-                iconWrap.appendChild(dot);
-            }
+            clickedTab.classList.add('mobile-tab-active');
             const label = clickedTab.querySelector('.tab-label');
             if (label) {
-                label.classList.remove('font-medium', 'mt-1', 'opacity-75');
-                label.classList.add('font-bold', 'mt-1.5');
+                label.classList.remove('font-medium');
+                label.classList.add('font-bold');
             }
         }
 
