@@ -13,6 +13,7 @@ use App\Http\Requests\UpdateStudentRequest;
 use App\Models\Community;
 use App\Models\GradeLevel;
 use App\Models\SchoolYear;
+use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Traits\LogsActivity;
@@ -83,6 +84,7 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
         $status_filter = $request->input('status_filter', 'regular');
         $enrollment_filter = $request->input('enrollment_filter', 'all');
         $grade_level_id = $request->input('grade_level_id', 'all');
+        $section_id = $request->input('section_id', 'all');
 
         $activeYear = SchoolYear::active()->first();
         $user = $request->user();
@@ -149,6 +151,19 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
                       });
                 });
             })
+            // Filtro por Sección específica
+            ->when($activeYear && is_numeric($section_id), function ($query) use ($activeYear, $section_id, $isCoordinator, $coordinatedLevelIds) {
+                $query->whereHas('enrollments', function ($q) use ($activeYear, $section_id, $isCoordinator, $coordinatedLevelIds) {
+                    $q->where('school_year_id', $activeYear->id)
+                      ->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                      ->where('section_id', $section_id)
+                      ->when($isCoordinator, function ($eq) use ($coordinatedLevelIds) {
+                          $eq->whereHas('section', function ($sq) use ($coordinatedLevelIds) {
+                              $sq->whereIn('grade_level_id', $coordinatedLevelIds);
+                          });
+                      });
+                });
+            })
             // Filtro por Estado de Matrícula (solo si no se especificó un año específico y no es coordinador)
             ->when(!$isCoordinator && $activeYear && $grade_level_id === 'all' && $enrollment_filter === 'enrolled', function ($query) use ($activeYear) {
                 $query->whereHas('enrollments', function ($q) use ($activeYear) {
@@ -180,6 +195,17 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
         }
         $gradeLevels = $gradeLevelsQuery->get();
 
+        $sections = collect();
+        if ($activeYear) {
+            $sectionsQuery = Section::where('school_year_id', $activeYear->id)
+                ->orderBy('grade_level_id')
+                ->orderBy('name');
+            if ($isCoordinator) {
+                $sectionsQuery->whereIn('grade_level_id', $coordinatedLevelIds);
+            }
+            $sections = $sectionsQuery->get(['id', 'name', 'grade_level_id']);
+        }
+
         $communities = Community::where('is_active', true)->orderBy('name')->get();
 
         return Inertia::render('Admin/Students/Index', [
@@ -187,6 +213,7 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
             'communities'    => $communities,
             'activeYear'     => $activeYear,
             'gradeLevels'    => $gradeLevels,
+            'sections'       => $sections,
             'isCoordinator'  => $isCoordinator,
             'filters'        => [
                 'search'            => $search,
@@ -195,6 +222,7 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
                 'status_filter'     => $status_filter,
                 'enrollment_filter' => $enrollment_filter,
                 'grade_level_id'    => $grade_level_id,
+                'section_id'        => $section_id,
             ],
         ]);
     }

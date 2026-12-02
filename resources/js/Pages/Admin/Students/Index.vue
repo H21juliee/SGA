@@ -10,6 +10,7 @@ const props = defineProps({
     filters: Object,
     activeYear: Object,
     gradeLevels: Array,
+    sections: { type: Array, default: () => [] },
     isCoordinator: Boolean,
 })
 
@@ -17,14 +18,39 @@ const search = ref(props.filters.search || '')
 const statusFilter = ref(props.filters.status_filter || 'regular')
 const enrollmentFilter = ref(props.filters.enrollment_filter || 'all')
 const gradeLevelFilter = ref(props.filters.grade_level_id || 'all')
+const sectionFilter = ref(props.filters.section_id || 'all')
 const sortCol = ref(props.filters.sort || 'last_name')
 const sortDir = ref(props.filters.direction || 'asc')
 const showFilters = ref(false)
+
+const availableSections = computed(() => {
+    const list = props.sections || []
+    if (!gradeLevelFilter.value || gradeLevelFilter.value === 'all' || gradeLevelFilter.value === 'unassigned') {
+        return []
+    }
+    return list
+        .filter(s => s.grade_level_id == gradeLevelFilter.value)
+        .map(s => ({ ...s, label: `Sección ${s.name}` }))
+})
+
+const activeGradeLabel = computed(() => {
+    if (!gradeLevelFilter.value || gradeLevelFilter.value === 'all') return ''
+    if (gradeLevelFilter.value === 'unassigned') return 'Sin Sección'
+    const found = (props.gradeLevels || []).find(g => g.id == gradeLevelFilter.value)
+    return found ? found.name : ''
+})
+
+const activeSectionLabel = computed(() => {
+    if (!sectionFilter.value || sectionFilter.value === 'all') return ''
+    const found = (props.sections || []).find(s => s.id == sectionFilter.value)
+    return found ? `Sec. ${found.name}` : ''
+})
 
 const activeFiltersCount = computed(() => {
     let count = 0
     if (statusFilter.value && statusFilter.value !== 'regular') count++
     if (gradeLevelFilter.value && gradeLevelFilter.value !== 'all') count++
+    if (sectionFilter.value && sectionFilter.value !== 'all') count++
     if (sortCol.value !== 'last_name' || sortDir.value !== 'asc') count++
     return count
 })
@@ -135,11 +161,17 @@ function doSearch() {
         status_filter: statusFilter.value,
         enrollment_filter: enrollmentFilter.value,
         grade_level_id: gradeLevelFilter.value,
+        section_id: sectionFilter.value,
     }, { preserveState: true, replace: true })
 }
 
 function setGradeLevelFilter(gradeId) {
     gradeLevelFilter.value = gradeId
+    sectionFilter.value = 'all'
+    doSearch()
+}
+
+function onSectionChange() {
     doSearch()
 }
 
@@ -163,6 +195,7 @@ function resetFilters() {
     statusFilter.value = 'regular'
     enrollmentFilter.value = 'all'
     gradeLevelFilter.value = 'all'
+    sectionFilter.value = 'all'
     sortCol.value = 'last_name'
     sortDir.value = 'asc'
     doSearch()
@@ -404,35 +437,25 @@ function submit() {
         title="Directorio de Estudiantes"
         subtitle="Administra el registro y datos personales de los alumnos"
     >
-        <div class="space-y-5 max-w-7xl mx-auto pb-10">
-            <!-- Action Row -->
-            <div v-if="$can('students.create')" class="flex justify-end">
-                <Link :href="'/admin/students/create'"
-                    class="flex items-center justify-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl"
-                >
-                    <i class="fas fa-plus"></i>
-                    Nuevo Estudiante
-                </Link>
-            </div>
-
-            <!-- Toolbar Mobile-First (Search, Quick Grade Filter & Collapsible Filters) -->
-            <div class="glass-card rounded-3xl p-4 sm:p-5 shadow-xl animate-fade-in-up flex flex-col gap-4" style="animation-delay: 50ms">
+        <div class="space-y-4 max-w-7xl mx-auto pb-10">
+            <!-- Toolbar Compacta Mobile-First -->
+            <div class="card-modern rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
                 
-                <!-- Fila 1: Buscador y Botón de Filtros -->
-                <div class="flex items-center gap-2.5 sm:gap-3 w-full">
+                <!-- Fila 1 (Única fila fija): Buscador + Botón Filtros + Nuevo -->
+                <div class="flex items-center gap-2 sm:gap-2.5 w-full">
                     <!-- Buscador -->
-                    <div class="relative flex-1">
+                    <div class="relative flex-1 min-w-0">
                         <input
                             v-model="search"
                             type="text"
-                            placeholder="Buscar por nombre, apellido o cédula..."
-                            class="w-full pl-10 pr-9 sm:pl-11 sm:pr-10 py-3 bg-white border-2 border-slate-100 rounded-2xl text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all shadow-sm"
+                            placeholder="Buscar por nombre o cédula..."
+                            class="w-full pl-9 pr-8 py-2.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl text-main text-xs sm:text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all placeholder:text-muted"
                         >
-                        <i class="fas fa-search absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-xs"></i>
                         <button 
                             v-if="search" 
                             @click="search = ''; doSearch()" 
-                            class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center text-xs transition-colors"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[var(--ui-border)] text-muted hover:text-main flex items-center justify-center text-[10px] transition-colors cursor-pointer"
                             title="Limpiar búsqueda"
                         >
                             <i class="fas fa-times"></i>
@@ -441,128 +464,169 @@ function submit() {
 
                     <!-- Botón Desplegable de Filtros -->
                     <button 
+                        type="button"
                         @click="showFilters = !showFilters"
                         :class="showFilters || activeFiltersCount > 0 
-                            ? 'bg-primary-50 text-primary-600 border-primary-200 shadow-sm ring-2 ring-primary-100' 
-                            : 'bg-white text-slate-600 border-slate-100 hover:bg-slate-50'"
-                        class="px-3.5 sm:px-4 py-3 rounded-2xl border-2 font-bold text-xs flex items-center gap-2 transition-all shrink-0 cursor-pointer shadow-sm active:scale-95"
+                            ? 'bg-[var(--inst-primary-soft)] text-inst border-[#003399]/30 dark:border-[#7BA8FF]/40' 
+                            : 'bg-[var(--ui-bg-subtle)] text-muted border-[var(--ui-border)] hover:text-main'"
+                        class="px-3 sm:px-3.5 py-2.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
+                        title="Mostrar / Ocultar filtros"
                     >
-                        <i class="fas fa-sliders-h text-sm"></i>
+                        <i class="fas fa-sliders-h text-xs"></i>
                         <span class="hidden sm:inline">Filtros</span>
                         <span 
                             v-if="activeFiltersCount > 0" 
-                            class="w-5 h-5 rounded-full bg-primary-600 text-white text-[10px] font-black flex items-center justify-center ml-0.5"
+                            class="w-4 h-4 rounded-full btn-inst text-[10px] font-bold flex items-center justify-center"
                         >
                             {{ activeFiltersCount }}
                         </span>
                         <i class="fas fa-chevron-down text-[10px] transition-transform duration-200" :class="showFilters ? 'rotate-180' : ''"></i>
                     </button>
+
+                    <!-- Botón Nuevo Estudiante -->
+                    <Link
+                        v-if="$can('students.create')"
+                        href="/admin/students/create"
+                        class="px-3 sm:px-4 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl flex items-center gap-1.5 shrink-0"
+                        title="Nuevo Estudiante"
+                    >
+                        <i class="fas fa-plus text-xs"></i>
+                        <span class="hidden sm:inline">Nuevo</span>
+                    </Link>
                 </div>
 
-                <!-- Fila 2: Selector Rápido de Años (Touch-friendly Horizontal Swipe) -->
-                <div class="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1 -mx-1 px-1 touch-pan-x">
-                    <button 
-                        v-if="!props.isCoordinator || (props.gradeLevels && props.gradeLevels.length > 1)"
-                        @click="setGradeLevelFilter('all')"
-                        :class="gradeLevelFilter === 'all' 
-                            ? 'bg-primary-600 text-white shadow-md shadow-primary-600/25' 
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all shrink-0 active:scale-95"
-                    >
-                        {{ props.isCoordinator ? 'Mis Años' : 'Todos' }}
-                    </button>
-                    <button 
-                        v-for="grade in (props.gradeLevels || [])"
-                        :key="grade.id"
-                        @click="setGradeLevelFilter(grade.id)"
-                        :class="gradeLevelFilter == grade.id 
-                            ? 'bg-primary-600 text-white shadow-md shadow-primary-600/25' 
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all shrink-0 active:scale-95"
-                    >
-                        {{ grade.name }}
-                    </button>
-                    <button 
-                        v-if="!props.isCoordinator"
-                        @click="setGradeLevelFilter('unassigned')"
-                        :class="gradeLevelFilter === 'unassigned' 
-                            ? 'bg-amber-500 text-white shadow-md shadow-amber-500/25' 
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all shrink-0 active:scale-95 flex items-center gap-1.5"
-                    >
-                        <i class="fas fa-clock text-[10px]"></i> Sin Sección
-                    </button>
-                </div>
-
-                <!-- Panel Desplegable de Filtros Adicionales (Drawer / Accordion) -->
-                <div 
-                    v-show="showFilters" 
-                    class="p-4 bg-slate-50/90 rounded-2xl border border-slate-200/80 space-y-4 animate-fade-in-up"
+                <!-- Panel Desplegable de Filtros con Transición Suave -->
+                <div
+                    class="grid transition-[grid-template-rows,opacity] duration-250 ease-out"
+                    :class="showFilters ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'"
                 >
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                        <!-- Estatus del Estudiante -->
-                        <div>
-                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                                Estatus del Alumno
-                            </label>
-                            <select 
-                                v-model="statusFilter" 
-                                @change="doSearch"
-                                class="w-full bg-white border-2 border-slate-200/80 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:border-primary-400 outline-none shadow-sm cursor-pointer"
-                            >
-                                <option value="regular">Regulares (Activos)</option>
-                                <option value="all">Todos los estatus</option>
-                                <option value="graduated">Graduados</option>
-                                <option value="withdrawn">Retirados</option>
-                                <option value="suspended">Suspendidos</option>
-                            </select>
-                        </div>
+                    <div class="overflow-hidden">
+                        <div class="p-3.5 bg-[var(--ui-bg-subtle)] rounded-xl border border-[var(--ui-border)] space-y-3 mt-0.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <!-- Año / Grado -->
+                                <div>
+                                    <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                                        Año de Estudio
+                                    </label>
+                                    <select 
+                                        v-model="gradeLevelFilter" 
+                                        @change="setGradeLevelFilter(gradeLevelFilter)"
+                                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs font-semibold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none cursor-pointer"
+                                    >
+                                        <option v-if="!props.isCoordinator || (props.gradeLevels && props.gradeLevels.length > 1)" value="all">
+                                            {{ props.isCoordinator ? 'Todos mis años' : 'Todos los años' }}
+                                        </option>
+                                        <option v-for="grade in (props.gradeLevels || [])" :key="grade.id" :value="grade.id">
+                                            {{ grade.name }}
+                                        </option>
+                                        <option v-if="!props.isCoordinator" value="unassigned">Sin Sección Asignada</option>
+                                    </select>
+                                </div>
 
-                        <!-- Criterio de Ordenamiento -->
-                        <div>
-                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                                Ordenar por
-                            </label>
-                            <div class="flex items-center gap-2">
-                                <select 
-                                    v-model="sortCol" 
-                                    @change="doSearch"
-                                    class="flex-1 bg-white border-2 border-slate-200/80 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:border-primary-400 outline-none shadow-sm cursor-pointer"
-                                >
-                                    <option value="last_name">Apellido</option>
-                                    <option value="first_name">Nombre</option>
-                                    <option value="cedula">Cédula</option>
-                                    <option value="birth_date">Edad / Fecha Nac.</option>
-                                    <option value="status">Estatus</option>
-                                </select>
+                                <!-- Sección -->
+                                <div>
+                                    <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                                        Sección
+                                    </label>
+                                    <select 
+                                        v-model="sectionFilter" 
+                                        @change="onSectionChange"
+                                        :disabled="!gradeLevelFilter || gradeLevelFilter === 'all' || gradeLevelFilter === 'unassigned' || availableSections.length === 0"
+                                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs font-semibold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <option value="all">
+                                            {{ (!gradeLevelFilter || gradeLevelFilter === 'all' || gradeLevelFilter === 'unassigned') ? 'Selecciona un año primero' : 'Todas las secciones' }}
+                                        </option>
+                                        <option v-for="sec in availableSections" :key="sec.id" :value="sec.id">
+                                            {{ sec.label }}
+                                        </option>
+                                    </select>
+                                </div>
+
+                                <!-- Estatus del Estudiante -->
+                                <div>
+                                    <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                                        Estatus del Alumno
+                                    </label>
+                                    <select 
+                                        v-model="statusFilter" 
+                                        @change="doSearch"
+                                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs font-semibold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none cursor-pointer"
+                                    >
+                                        <option value="regular">Regulares (Activos)</option>
+                                        <option value="all">Todos los estatus</option>
+                                        <option value="graduated">Graduados</option>
+                                        <option value="withdrawn">Retirados</option>
+                                        <option value="suspended">Suspendidos</option>
+                                    </select>
+                                </div>
+
+                                <!-- Criterio de Ordenamiento -->
+                                <div>
+                                    <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                                        Ordenar por
+                                    </label>
+                                    <div class="flex items-center gap-2">
+                                        <select 
+                                            v-model="sortCol" 
+                                            class="flex-1 bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs font-semibold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none cursor-pointer"
+                                        >
+                                            <option value="last_name">Apellido</option>
+                                            <option value="first_name">Nombre</option>
+                                            <option value="cedula">Cédula</option>
+                                            <option value="birth_date">Edad / Fecha Nac.</option>
+                                            <option value="status">Estatus</option>
+                                        </select>
+                                        <button 
+                                            type="button"
+                                            @click="toggleSortDirection" 
+                                            class="px-3 py-2 bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl text-muted hover:text-inst text-xs font-bold transition-all cursor-pointer active:scale-95"
+                                            :title="sortDir === 'asc' ? 'Orden Ascendente (A-Z)' : 'Orden Descendente (Z-A)'"
+                                        >
+                                            <i :class="sortDir === 'asc' ? 'fas fa-sort-amount-down-alt' : 'fas fa-sort-amount-up-alt'"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-if="activeFiltersCount > 0 || search" class="flex justify-end pt-1">
                                 <button 
-                                    @click="toggleSortDirection" 
-                                    class="px-3 py-2 bg-white border-2 border-slate-200/80 rounded-xl text-slate-600 hover:text-primary-600 hover:border-primary-300 text-xs font-bold transition-all shadow-sm active:scale-95"
-                                    :title="sortDir === 'asc' ? 'Orden Ascendente (A-Z)' : 'Orden Descendente (Z-A)'"
+                                    type="button"
+                                    @click="resetFilters"
+                                    class="px-3.5 py-1.5 bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] hover:text-inst text-muted text-[11px] font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
                                 >
-                                    <i :class="sortDir === 'asc' ? 'fas fa-sort-amount-down-alt' : 'fas fa-sort-amount-up-alt'"></i>
+                                    <i class="fas fa-undo-alt text-[10px]"></i>
+                                    Limpiar Filtros
                                 </button>
                             </div>
-                        </div>
-
-                        <!-- Botón Limpiar Filtros -->
-                        <div class="flex items-end justify-start sm:justify-end">
-                            <button 
-                                v-if="activeFiltersCount > 0 || search"
-                                @click="resetFilters"
-                                class="w-full sm:w-auto px-4 py-2 bg-slate-200/80 hover:bg-slate-300 text-slate-600 text-xs font-black uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-1.5 active:scale-95"
-                            >
-                                <i class="fas fa-undo-alt text-[10px]"></i>
-                                Limpiar Filtros
-                            </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Fila Inferior: Conteo y Año Activo -->
-                <div class="flex items-center justify-between text-[11px] font-black text-slate-400 uppercase tracking-widest pt-2 border-t border-slate-100">
-                    <span>Mostrando {{ students.data.length }} de {{ students.total }} alumnos</span>
-                    <span v-if="activeYear" class="text-primary-600 font-extrabold flex items-center gap-1">
+                <!-- Fila Inferior Compacta: Conteo + Etiquetas de filtros activos -->
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-muted pt-2 border-t border-[var(--ui-border-subtle)]">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="uppercase tracking-wider">Mostrando {{ students.data.length }} de {{ students.total }}</span>
+                        <button
+                            v-if="!showFilters && activeGradeLabel"
+                            type="button"
+                            @click="setGradeLevelFilter('all')"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--inst-primary-soft)] text-inst text-[10px] font-bold cursor-pointer hover:opacity-80"
+                        >
+                            <span>{{ activeGradeLabel }}</span>
+                            <i class="fas fa-times text-[9px]"></i>
+                        </button>
+                        <button
+                            v-if="!showFilters && activeSectionLabel"
+                            type="button"
+                            @click="sectionFilter = 'all'; doSearch()"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--inst-primary-soft)] text-inst text-[10px] font-bold cursor-pointer hover:opacity-80"
+                        >
+                            <span>{{ activeSectionLabel }}</span>
+                            <i class="fas fa-times text-[9px]"></i>
+                        </button>
+                    </div>
+                    <span v-if="activeYear" class="text-inst font-bold flex items-center gap-1 text-[11px]">
                         <i class="fas fa-graduation-cap"></i> {{ activeYear.name }}
                     </span>
                 </div>

@@ -591,6 +591,9 @@ function submit() {
         },
     })
 }
+const showMobileSteps = ref(false)
+const activeStepInfo = computed(() => steps.find(s => s.number === currentStep.value) || steps[0])
+const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.value + 1) || null)
 </script>
 
 <template>
@@ -669,14 +672,93 @@ function submit() {
             </transition>
 
             <!-- Wizard Stepper Indicator -->
-            <div class="glass-card rounded-3xl p-5 shadow-lg border border-slate-100">
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="card-modern rounded-2xl lg:rounded-3xl p-3 lg:p-5">
+                <!-- Vista Móvil / Tablet Compacta -->
+                <div class="lg:hidden space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-xl btn-inst flex items-center justify-center text-xs shrink-0">
+                                <i :class="['fas', activeStepInfo.icon]"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold text-main truncate">
+                                    Paso {{ currentStep }} de {{ steps.length }} · <span class="text-inst">{{ activeStepInfo.title }}</span>
+                                </div>
+                                <div v-if="nextStepInfo" class="text-[10px] font-semibold text-muted truncate">
+                                    Siguiente: {{ nextStepInfo.title }}
+                                </div>
+                                <div v-else class="text-[10px] font-semibold text-[var(--status-success-text)] truncate">
+                                    Último paso del registro
+                                </div>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="showMobileSteps = !showMobileSteps"
+                            class="px-2.5 py-1.5 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-[11px] font-bold text-muted hover:text-main flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        >
+                            <span>Pasos</span>
+                            <i class="fas fa-chevron-down text-[9px] transition-transform duration-200" :class="showMobileSteps ? 'rotate-180' : ''"></i>
+                        </button>
+                    </div>
+
+                    <!-- Barra de segmentos clicables -->
+                    <div class="grid grid-cols-6 gap-1.5">
+                        <button
+                            v-for="s in steps"
+                            :key="'seg-' + s.number"
+                            type="button"
+                            @click="goToStep(s.number)"
+                            :title="`Paso ${s.number}: ${s.title}`"
+                            class="h-1.5 rounded-full transition-all cursor-pointer"
+                            :class="currentStep === s.number
+                                ? 'bg-[#003399] dark:bg-[#3B76F6]'
+                                : currentStep > s.number
+                                    ? 'bg-[#28A745]'
+                                    : 'bg-[var(--ui-border)]'"
+                        ></button>
+                    </div>
+
+                    <!-- Lista desplegable opcional de pasos en móvil -->
+                    <div
+                        class="grid transition-[grid-template-rows,opacity] duration-250 ease-out"
+                        :class="showMobileSteps ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'"
+                    >
+                        <div class="overflow-hidden">
+                            <div class="grid grid-cols-2 gap-2 pt-1.5">
+                                <button
+                                    v-for="s in steps"
+                                    :key="'mob-step-' + s.number"
+                                    type="button"
+                                    @click="goToStep(s.number); showMobileSteps = false"
+                                    class="p-2 rounded-xl flex items-center gap-2 text-left transition-all border cursor-pointer"
+                                    :class="currentStep === s.number
+                                        ? 'btn-inst border-transparent'
+                                        : currentStep > s.number
+                                            ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)] border-[#28A745]/25'
+                                            : 'bg-[var(--ui-bg-subtle)] text-muted border-[var(--ui-border)]'"
+                                >
+                                    <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0"
+                                          :class="currentStep === s.number ? 'bg-white/20 text-white' : currentStep > s.number ? 'bg-[#28A745] text-white' : 'bg-[var(--ui-border)] text-muted'">
+                                        <i v-if="currentStep > s.number" class="fas fa-check text-[9px]"></i>
+                                        <span v-else>{{ s.number }}</span>
+                                    </span>
+                                    <span class="text-[11px] font-bold truncate">{{ s.title }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vista Escritorio (6 columnas intacta) -->
+                <div class="hidden lg:grid lg:grid-cols-6 gap-3">
                     <button
                         v-for="s in steps"
                         :key="s.number"
                         type="button"
                         @click="goToStep(s.number)"
-                        class="p-3 rounded-2xl flex items-center gap-3 transition-all text-left group"
+                        class="p-3 rounded-2xl flex items-center gap-3 transition-all text-left group cursor-pointer"
                         :class="[
                             currentStep === s.number
                                 ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30'
