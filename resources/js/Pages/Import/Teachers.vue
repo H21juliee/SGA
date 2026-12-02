@@ -1,22 +1,16 @@
 <template>
-    <AppLayout title="Importar Docentes">
-        <div class="max-w-4xl mx-auto space-y-8">
+    <AppLayout
+        title="Importar Docentes"
+        subtitle="Carga masiva desde archivo Excel (.xlsx) o CSV"
+    >
+        <div class="max-w-4xl mx-auto space-y-6">
 
-            <!-- Header -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <div class="flex items-center gap-3 mb-1">
-                        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
-                            <i class="fas fa-chalkboard-teacher text-white text-sm"></i>
-                        </div>
-                        <h1 class="text-2xl font-extrabold text-slate-800">Importar Docentes</h1>
-                    </div>
-                    <p class="text-sm text-slate-500 ml-13">Carga masiva desde archivo Excel (.xlsx) o CSV</p>
-                </div>
+            <!-- Action Row -->
+            <div class="flex justify-end">
                 <a
                     href="/templates/teachers_import_template.xlsx"
                     download
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 font-semibold text-sm border border-emerald-200 hover:bg-emerald-100 transition-all duration-200 hover:shadow-md hover:shadow-emerald-100"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--status-success-soft)] text-[var(--status-success-text)] font-bold text-xs uppercase tracking-wider border border-[#28A745]/25 hover:opacity-90 transition-all"
                 >
                     <i class="fas fa-download text-xs"></i>
                     Descargar Plantilla

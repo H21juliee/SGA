@@ -63,40 +63,39 @@ function dismissBanner() {
     >
         <div
             v-if="showBanner"
-            class="fixed bottom-6 right-6 z-50 max-w-sm w-[calc(100%-3rem)] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-primary-100 p-4 transition-all duration-300 hover:shadow-primary-900/20"
-            style="box-shadow: 0 15px 35px -5px rgba(38, 70, 92, 0.2)"
+            class="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 max-w-sm w-[calc(100%-2rem)] card-modern rounded-2xl p-4 transition-all duration-300"
         >
             <div class="flex items-start gap-3.5">
                 <img
                     src="/pwa-192x192.png"
                     alt="SGA"
-                    class="w-12 h-12 rounded-xl object-cover shadow-md flex-shrink-0 border border-slate-100"
+                    class="w-12 h-12 rounded-xl object-cover shadow-sm flex-shrink-0 border border-[var(--ui-border)]"
                 />
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-bold text-slate-800 leading-tight">Instalar App SGA</h4>
+                        <h4 class="text-sm font-bold text-main leading-tight">Instalar App SGA</h4>
                         <button
                             @click="dismissBanner"
-                            class="text-slate-400 hover:text-slate-600 transition-colors p-1"
+                            class="text-muted hover:text-main transition-colors p-1"
                             title="Cerrar"
                         >
                             <i class="fas fa-times text-xs"></i>
                         </button>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    <p class="text-xs text-muted mt-1 leading-relaxed">
                         Accede de forma rápida y directa desde tu pantalla de inicio.
                     </p>
                     <div class="mt-3 flex items-center gap-2">
                         <button
                             @click="installPwa"
-                            class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 active:scale-95 transition-all shadow-sm flex items-center gap-1.5"
+                            class="px-3.5 py-1.5 rounded-xl text-xs font-semibold btn-inst active:scale-95 transition-all flex items-center gap-1.5"
                         >
                             <i class="fas fa-download text-[10px]"></i>
                             Instalar
                         </button>
                         <button
                             @click="dismissBanner"
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-700 transition-colors"
+                            class="px-3 py-1.5 rounded-xl text-xs font-medium text-muted hover:text-main transition-colors"
                         >
                             Ahora no
                         </button>

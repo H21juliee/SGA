@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
             :placeholder="placeholder"
             :required="required && !modelValue"
             :disabled="disabled"
-            class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-2 text-slate-700 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all pr-10 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-4 py-2 text-main text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all pr-10 disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-muted"
             :class="[disabled ? 'cursor-not-allowed' : 'cursor-text']"
         >
         
@@ -124,13 +124,13 @@ onBeforeUnmount(() => {
         <button 
             v-if="modelValue && !required && !disabled"
             @click.stop="clearSelection"
-            class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors z-10"
+            class="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-muted hover:text-[#DC3545] hover:bg-[#DC3545]/10 rounded-full transition-colors z-10"
             title="Quitar asignación"
         >
             <i class="fas fa-times text-xs"></i>
         </button>
-        <i v-else-if="icon" :class="icon" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
-        <i v-else class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+        <i v-else-if="icon" :class="icon" class="absolute right-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none"></i>
+        <i v-else class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none"></i>
 
         <!-- Dropdown Layer -->
         <transition 
@@ -141,19 +141,19 @@ onBeforeUnmount(() => {
             leave-from-class="transform scale-100 opacity-100"
             leave-to-class="transform scale-95 opacity-0"
         >
-            <div v-if="isOpen" class="absolute z-50 w-full mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden max-h-60 overflow-y-auto">
-                <ul v-if="filteredOptions.length > 0" class="py-2">
+            <div v-if="isOpen" class="absolute z-50 w-full mt-2 bg-[var(--ui-bg-surface)] rounded-2xl shadow-xl border border-[var(--ui-border)] overflow-hidden max-h-60 overflow-y-auto">
+                <ul v-if="filteredOptions.length > 0" class="py-1.5">
                     <li 
                         v-for="opt in filteredOptions" 
                         :key="opt.value"
                         @click="selectOption(opt)"
-                        class="px-4 py-2 text-sm font-bold text-slate-600 hover:bg-primary-50 hover:text-primary-600 cursor-pointer transition-colors"
-                        :class="{'bg-primary-50 text-primary-600': modelValue === opt.value}"
+                        class="px-4 py-2 text-sm font-semibold text-main hover:bg-[var(--inst-primary-soft)] hover:text-inst cursor-pointer transition-colors"
+                        :class="{'bg-[var(--inst-primary-soft)] text-inst font-bold': modelValue === opt.value}"
                     >
                         {{ opt.label }}
                     </li>
                 </ul>
-                <div v-else class="px-4 py-3 text-sm text-slate-400 font-medium text-center">
+                <div v-else class="px-4 py-3 text-sm text-muted font-medium text-center">
                     No se encontraron resultados
                 </div>
             </div>

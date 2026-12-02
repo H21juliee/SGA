@@ -83,21 +83,21 @@ const progress = computed(() => {
 })
 
 function getScoreColor(score) {
-    if (score === null || score === '') return 'bg-slate-100 text-slate-400 border-slate-200'
+    if (score === null || score === '') return 'border-[var(--ui-border)]'
     const s = parseInt(score)
-    if (isNaN(s)) return 'bg-slate-100 text-slate-400 border-slate-200'
-    if (s < 10) return 'bg-red-50 text-red-600 border-red-200'
-    if (s < 15) return 'bg-amber-50 text-amber-600 border-amber-200'
-    return 'bg-emerald-50 text-emerald-600 border-emerald-200'
+    if (isNaN(s)) return 'border-[var(--ui-border)]'
+    if (s < 10) return 'border-[#DC3545]/40 bg-[var(--status-danger-soft)]'
+    if (s < 15) return 'border-[#FFC107]/40 bg-[var(--status-warning-soft)]'
+    return 'border-[#28A745]/40 bg-[var(--status-success-soft)]'
 }
 
 function getIconColor(score) {
-    if (score === null || score === '') return 'text-slate-300 group-hover:text-slate-400'
+    if (score === null || score === '') return 'text-muted group-hover:text-main'
     const s = parseInt(score)
-    if (isNaN(s)) return 'text-slate-300'
-    if (s < 10) return 'text-red-400 group-hover:text-red-500'
-    if (s < 15) return 'text-amber-400 group-hover:text-amber-500'
-    return 'text-emerald-400 group-hover:text-emerald-500'
+    if (isNaN(s)) return 'text-muted'
+    if (s < 10) return 'text-[var(--status-danger)]'
+    if (s < 15) return 'text-[var(--status-warning-text)]'
+    return 'text-[var(--status-success-text)]'
 }
 
 function incrementScore(row) {
@@ -209,52 +209,51 @@ function saveToServer(row) {
 </script>
 
 <template>
-    <AppLayout :title="`Revisiones — ${subject.name}`">
+    <AppLayout
+        :title="`Revisiones — ${subject.name}`"
+        :subtitle="`${section.grade_level?.name} · Sección ${section.name}`"
+    >
         <div class="space-y-6 max-w-7xl mx-auto pb-10">
             <!-- Header & Breadcrumbs -->
             <div class="animate-fade-in-up">
                 <div class="flex items-center gap-4 mb-4">
-                    <Link href="/revisions" class="px-4 py-2 rounded-xl bg-white border-2 border-slate-100 text-slate-500 font-bold text-xs uppercase tracking-wider hover:bg-slate-50 hover:text-red-500 hover:border-red-200 transition-all shadow-sm flex items-center gap-2 group">
+                    <Link href="/revisions" class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted font-bold text-xs uppercase tracking-wider hover:text-[var(--status-danger)] transition-all flex items-center gap-2 group">
                         <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i> Volver
                     </Link>
 
-                    <nav class="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-slate-400 hidden sm:flex">
-                        <Link href="/revisions" class="hover:text-red-500 transition-colors">Revisiones</Link>
+                    <nav class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-muted hidden sm:flex">
+                        <Link href="/revisions" class="hover:text-[var(--status-danger)] transition-colors">Revisiones</Link>
                         <i class="fas fa-chevron-right text-[8px]"></i>
-                        <span class="text-slate-600">{{ subject.name }}</span>
+                        <span class="text-main">{{ subject.name }}</span>
                     </nav>
                 </div>
 
-                <div class="glass-card rounded-3xl p-5 sm:p-8 shadow-xl relative overflow-hidden">
-                    <div class="absolute top-0 right-0 p-8 opacity-5 pointer-events-none hidden sm:block">
-                        <i class="fas fa-sync-alt text-8xl text-red-500"></i>
-                    </div>
-
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+                <div class="card-modern rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
                         <div>
-                            <div class="flex flex-wrap items-center gap-3 mb-2">
-                                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800">Evaluación de Revisión</h1>
+                            <div class="flex flex-wrap items-center gap-3 mb-1.5">
+                                <h1 class="text-xl sm:text-2xl font-extrabold text-main">Evaluación de Revisión</h1>
                             </div>
-                            <p class="text-slate-500 font-bold uppercase tracking-widest text-xs flex items-center gap-2">
-                                <span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg">
+                            <p class="text-muted font-semibold uppercase tracking-wider text-xs flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-main rounded-lg">
                                     {{ section.grade_level?.name }} — Sec. {{ section.name }}
                                 </span>
-                                <span class="text-red-500">{{ subject.name }}</span>
+                                <span class="text-[var(--status-danger)]">{{ subject.name }}</span>
                             </p>
                         </div>
                         
                         <div class="flex items-center gap-3 w-full sm:w-auto">
                             <div
-                                class="flex w-full items-center justify-center gap-3 px-5 py-3.5 rounded-2xl shadow-sm border"
+                                class="flex w-full items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border"
                                 :class="!isClosed
-                                    ? 'bg-amber-50 border-amber-100 text-amber-700'
-                                    : 'bg-slate-50 border-slate-200 text-slate-500'"
+                                    ? 'bg-[var(--status-warning-soft)] border-[#FFC107]/30 text-[var(--status-warning-text)]'
+                                    : 'bg-[var(--ui-bg-subtle)] border-[var(--ui-border)] text-muted'"
                             >
                                 <div
-                                    class="w-3 h-3 rounded-full animate-pulse-slow"
-                                    :class="!isClosed ? 'bg-amber-500 shadow-lg shadow-amber-500/50' : 'bg-slate-400'"
+                                    class="w-2.5 h-2.5 rounded-full animate-pulse-slow"
+                                    :class="!isClosed ? 'bg-[#FFC107]' : 'bg-[var(--text-secondary)]'"
                                 ></div>
-                                <span class="text-xs font-black uppercase tracking-widest">
+                                <span class="text-xs font-bold uppercase tracking-wider">
                                     {{ !isClosed ? 'Carga Abierta' : 'Año Cerrado (Solo Lectura)' }}
                                 </span>
                             </div>
@@ -262,17 +261,17 @@ function saveToServer(row) {
                     </div>
 
                     <!-- Progress Bar -->
-                    <div class="mt-6 pt-6 border-t border-slate-100">
+                    <div class="mt-5 pt-4 border-t border-[var(--ui-border-subtle)]">
                         <div class="flex justify-between items-end mb-2">
-                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Progreso de Evaluaciones</span>
-                            <span class="text-sm font-black" :class="progress.loaded === progress.total ? 'text-emerald-500' : 'text-amber-500'">
-                                {{ progress.loaded }} / {{ progress.total }} <span class="text-[10px] text-slate-400 ml-1">({{ progress.percentage }}%)</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-muted">Progreso de Evaluaciones</span>
+                            <span class="text-sm font-extrabold tabular-nums" :class="progress.loaded === progress.total ? 'text-[var(--status-success-text)]' : 'text-[var(--status-warning-text)]'">
+                                {{ progress.loaded }} / {{ progress.total }} <span class="text-[10px] text-muted ml-1">({{ progress.percentage }}%)</span>
                             </span>
                         </div>
-                        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden shadow-inner">
+                        <div class="w-full bg-[var(--ui-border)] rounded-full h-2.5 overflow-hidden">
                             <div 
-                                class="h-3 rounded-full transition-all duration-500 ease-out"
-                                :class="progress.loaded === progress.total ? 'bg-emerald-500' : 'bg-amber-500'"
+                                class="h-2.5 rounded-full transition-all duration-500 ease-out"
+                                :class="progress.loaded === progress.total ? 'bg-[#28A745]' : 'bg-[#FFC107]'"
                                 :style="`width: ${progress.percentage}%`"
                             ></div>
                         </div>
@@ -280,107 +279,106 @@ function saveToServer(row) {
                 </div>
             </div>
 
-            <div v-if="localRows.length === 0" class="glass-card rounded-3xl p-16 text-center animate-fade-in-up" style="animation-delay: 50ms">
-                <div class="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-6 text-emerald-500">
-                    <i class="fas fa-check-circle text-4xl"></i>
+            <div v-if="localRows.length === 0" class="card-modern rounded-2xl p-12 text-center">
+                <div class="w-16 h-16 bg-[var(--status-success-soft)] rounded-2xl flex items-center justify-center mx-auto mb-4 text-[var(--status-success-text)]">
+                    <i class="fas fa-check-circle text-2xl"></i>
                 </div>
-                <h3 class="text-xl font-bold text-slate-600">No hay aplazados</h3>
-                <p class="text-slate-400 mt-2 max-w-sm mx-auto">Todos los estudiantes aprobaron esta materia durante los lapsos regulares.</p>
+                <h3 class="text-lg font-bold text-main">No hay aplazados</h3>
+                <p class="text-muted text-sm mt-1 max-w-sm mx-auto">Todos los estudiantes aprobaron esta materia durante los lapsos regulares.</p>
             </div>
 
             <template v-else>
                 <!-- Lock Warning -->
-                <div v-if="isClosed" class="flex items-center gap-4 p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl animate-fade-in-up" style="animation-delay: 100ms">
-                    <div class="w-8 h-8 bg-slate-200 text-slate-500 rounded-xl flex items-center justify-center flex-shrink-0">
+                <div v-if="isClosed" class="flex items-center gap-3.5 p-4 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-2xl">
+                    <div class="w-8 h-8 bg-[var(--ui-bg-surface)] text-muted rounded-xl flex items-center justify-center flex-shrink-0 border border-[var(--ui-border)]">
                         <i class="fas fa-lock"></i>
                     </div>
-                    <p class="text-xs font-bold text-slate-500 leading-relaxed">
+                    <p class="text-xs font-semibold text-muted leading-relaxed">
                         El año escolar está cerrado. Los cambios en las notas de revisión no están permitidos.
                     </p>
                 </div>
 
                 <!-- Buscador y Ordenamiento -->
-                <div class="flex flex-col sm:flex-row items-center gap-3 w-full animate-fade-in-up" style="animation-delay: 150ms">
+                <div class="flex flex-col sm:flex-row items-center gap-3 w-full">
                     <div class="relative w-full flex-1">
-                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-muted"></i>
                         <input 
                             v-model="searchQuery" 
                             type="text" 
                             placeholder="Buscar estudiante por nombre o cédula..." 
-                            class="w-full bg-white border-2 border-slate-100 rounded-2xl pl-11 pr-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-red-400 focus:ring-0 outline-none transition-all shadow-sm"
+                            class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl pl-11 pr-4 py-2.5 text-sm text-main placeholder:text-muted focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all"
                         >
                     </div>
                     <div class="w-full sm:w-auto relative">
-                        <select v-model="sortOrder" class="w-full sm:w-56 bg-white border-2 border-slate-100 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:border-red-400 focus:ring-0 outline-none transition-all shadow-sm appearance-none cursor-pointer">
+                        <select v-model="sortOrder" class="w-full sm:w-56 bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-4 py-2.5 text-main text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer">
                             <option value="name">Ordenar por Apellido</option>
                             <option value="cedula">Ordenar por Cédula</option>
                         </select>
-                        <i class="fas fa-sort absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+                        <i class="fas fa-sort absolute right-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none"></i>
                     </div>
                 </div>
 
                 <!-- Grades List (Card Based) -->
-                <div class="space-y-3 animate-fade-in-up" style="animation-delay: 200ms">
-                    <div v-if="filteredRows.length === 0" class="p-10 bg-white rounded-3xl shadow-sm border-2 border-slate-100 text-center text-slate-400 font-bold">
-                        <i class="fas fa-search text-3xl mb-3 opacity-20"></i>
+                <div class="space-y-2.5">
+                    <div v-if="filteredRows.length === 0" class="p-10 card-modern rounded-2xl text-center text-muted font-semibold">
+                        <i class="fas fa-search text-3xl mb-3 opacity-30"></i>
                         <p>No se encontraron estudiantes.</p>
                     </div>
 
                     <div 
                         v-for="(row, idx) in filteredRows" 
                         :key="row.enrollment_id"
-                        class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                        :class="[getScoreColor(row.score), isClosed ? 'opacity-75 grayscale' : 'hover:shadow-md hover:border-slate-300']"
+                        class="bg-[var(--ui-bg-surface)] p-3.5 sm:p-4 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        :class="[getScoreColor(row.score), isClosed ? 'opacity-75' : 'hover:shadow-sm']"
                     >
                         <!-- Info Estudiante -->
-                        <div class="flex items-center gap-4 flex-1">
-                            <div class="w-8 h-8 rounded-full bg-white/50 text-slate-500 flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm border border-slate-200">
+                        <div class="flex items-center gap-3.5 flex-1 min-w-0">
+                            <div class="w-8 h-8 rounded-full bg-[var(--ui-bg-surface)] text-muted flex items-center justify-center font-bold text-[11px] shrink-0 border border-[var(--ui-border)] tabular-nums">
                                 {{ idx + 1 }}
                             </div>
                             <div class="min-w-0">
-                                <h3 class="text-sm font-black text-slate-800 truncate">{{ row.student_name }}</h3>
-                                <p class="text-xs font-bold text-slate-500 mt-0.5 flex items-center gap-1.5">
-                                    <i class="fas fa-id-card opacity-50"></i> {{ row.cedula || 'Sin Cédula' }}
+                                <h3 class="text-sm font-bold text-main truncate">{{ row.student_name }}</h3>
+                                <p class="text-xs font-medium text-muted mt-0.5 flex items-center gap-1.5">
+                                    <i class="fas fa-id-card opacity-60"></i> {{ row.cedula || 'Sin Cédula' }}
                                 </p>
                             </div>
                         </div>
                         
                         <!-- Status Badge (Aprobado/Reprobado) -->
                         <div class="hidden sm:flex w-24 justify-center">
-                            <span v-if="row.status === 'approved'" class="text-[10px] font-black uppercase tracking-widest text-emerald-500 bg-emerald-100 px-2 py-1 rounded-md">Aprobado</span>
-                            <span v-else-if="row.status === 'failed'" class="text-[10px] font-black uppercase tracking-widest text-red-500 bg-red-100 px-2 py-1 rounded-md">Reprobado</span>
-                            <span v-else class="text-[10px] font-black uppercase tracking-widest text-slate-400 bg-slate-100 px-2 py-1 rounded-md">Pendiente</span>
+                            <span v-if="row.status === 'approved'" class="text-[10px] font-bold uppercase tracking-wider text-[var(--status-success-text)] bg-[var(--status-success-soft)] px-2.5 py-1 rounded-md">Aprobado</span>
+                            <span v-else-if="row.status === 'failed'" class="text-[10px] font-bold uppercase tracking-wider text-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2.5 py-1 rounded-md">Reprobado</span>
+                            <span v-else class="text-[10px] font-bold uppercase tracking-wider text-muted bg-[var(--ui-bg-subtle)] px-2.5 py-1 rounded-md">Pendiente</span>
                         </div>
 
                         <!-- Controles de Nota -->
-                        <div class="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto bg-white/50 p-2 rounded-xl">
+                        <div class="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto bg-[var(--ui-bg-surface)]/80 p-1.5 rounded-xl border border-[var(--ui-border-subtle)]">
                             
-                            <!-- Mobile Status Badge (shows only on small screens) -->
+                            <!-- Mobile Status Badge -->
                             <div class="sm:hidden flex w-full justify-center">
-                                <span v-if="row.status === 'approved'" class="text-[10px] font-black uppercase tracking-widest text-emerald-500 bg-emerald-100 px-2 py-1 rounded-md">Aprobado</span>
-                                <span v-else-if="row.status === 'failed'" class="text-[10px] font-black uppercase tracking-widest text-red-500 bg-red-100 px-2 py-1 rounded-md">Reprobado</span>
-                                <span v-else class="text-[10px] font-black uppercase tracking-widest text-slate-400 bg-slate-100 px-2 py-1 rounded-md">Pendiente</span>
+                                <span v-if="row.status === 'approved'" class="text-[10px] font-bold uppercase tracking-wider text-[var(--status-success-text)] bg-[var(--status-success-soft)] px-2 py-1 rounded-md">Aprobado</span>
+                                <span v-else-if="row.status === 'failed'" class="text-[10px] font-bold uppercase tracking-wider text-[var(--status-danger)] bg-[var(--status-danger-soft)] px-2 py-1 rounded-md">Reprobado</span>
+                                <span v-else class="text-[10px] font-bold uppercase tracking-wider text-muted bg-[var(--ui-bg-subtle)] px-2 py-1 rounded-md">Pendiente</span>
                             </div>
 
-                            <!-- Status Indicator (Spinner/Check/Error) -->
+                            <!-- Status Indicator -->
                             <div class="w-6 flex justify-center shrink-0">
-                                <i v-if="row.saving" class="fas fa-spinner fa-spin text-slate-400 text-sm"></i>
-                                <i v-else-if="row.saved" class="fas fa-check-circle text-emerald-500 text-sm animate-bounce"></i>
-                                <i v-else-if="row.hasError" class="fas fa-exclamation-circle text-red-500 text-sm animate-pulse" :title="row.errorMessage || 'Error al guardar'"></i>
+                                <i v-if="row.saving" class="fas fa-spinner fa-spin text-muted text-sm"></i>
+                                <i v-else-if="row.saved" class="fas fa-check-circle text-[var(--status-success-text)] text-sm"></i>
+                                <i v-else-if="row.hasError" class="fas fa-exclamation-circle text-[var(--status-danger)] text-sm animate-pulse" :title="row.errorMessage || 'Error al guardar'"></i>
                             </div>
 
                             <!-- Decrement -->
                             <button 
                                 @click="decrementScore(row)"
                                 :disabled="isClosed || !$can('revisions.edit')"
-                                class="w-10 h-10 rounded-xl bg-white shadow-sm border-b-2 flex items-center justify-center text-lg transition-all group active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                                :class="[row.score > 1 ? 'border-slate-200 hover:border-slate-300' : 'border-slate-100 opacity-50']"
+                                class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                             >
                                 <i class="fas fa-minus" :class="getIconColor(row.score)"></i>
                             </button>
 
                             <!-- Input Note -->
-                            <div class="relative w-16 h-12">
+                            <div class="relative w-16 h-11">
                                 <input 
                                     v-model="row.score"
                                     @input="onInput(row)"
@@ -391,10 +389,10 @@ function saveToServer(row) {
                                     type="number" 
                                     min="1" 
                                     max="20"
-                                    class="w-full h-full border-2 rounded-xl text-center text-lg font-black focus:ring-0 outline-none transition-all shadow-sm disabled:bg-slate-50 disabled:text-slate-500"
+                                    class="w-full h-full border rounded-xl text-center text-base font-extrabold tabular-nums focus:ring-0 outline-none transition-all disabled:opacity-60"
                                     :class="row.hasError 
-                                        ? 'border-red-400 bg-red-50 text-red-700 ring-2 ring-red-200' 
-                                        : 'bg-white border-slate-200 text-slate-800 focus:border-red-400'"
+                                        ? 'border-[#DC3545] bg-[var(--status-danger-soft)] text-[var(--status-danger)]' 
+                                        : 'bg-[var(--ui-bg-surface)] border-[var(--ui-border)] text-main focus:border-[#003399] dark:focus:border-[#7BA8FF]'"
                                     placeholder="--"
                                 >
                             </div>
@@ -403,8 +401,7 @@ function saveToServer(row) {
                             <button 
                                 @click="incrementScore(row)"
                                 :disabled="isClosed || !$can('revisions.edit')"
-                                class="w-10 h-10 rounded-xl bg-white shadow-sm border-b-2 flex items-center justify-center text-lg transition-all group active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                                :class="[row.score < 20 ? 'border-slate-200 hover:border-slate-300' : 'border-slate-100 opacity-50']"
+                                class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                             >
                                 <i class="fas fa-plus" :class="getIconColor(row.score)"></i>
                             </button>

@@ -111,30 +111,21 @@ const toggleCommunity = (community) => {
 </script>
 
 <template>
-    <AppLayout title="Comunidades y Sectores">
-        <div class="space-y-6 max-w-7xl mx-auto pb-10">
-            <!-- Header Section (estilo Directorio de Estudiantes) -->
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 animate-fade-in-up">
-                <div>
-                    <h1 class="text-3xl font-extrabold text-slate-800">
-                        Comunidades y <span class="gradient-text">Sectores</span>
-                    </h1>
-                    <p class="text-slate-400 font-bold mt-2 text-sm">
-                        Administra el catálogo de sectores disponibles en el registro de estudiantes (Lagunillas - Mérida)
-                    </p>
-                </div>
-
-                <div class="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
-                    <button
-                        v-if="$can('settings.manage')"
-                        type="button"
-                        @click="openCreateModal"
-                        class="flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary-600/20 hover:bg-primary-500 hover:-translate-y-0.5 transition-all cursor-pointer"
-                    >
-                        <i class="fas fa-plus"></i>
-                        Nueva Comunidad
-                    </button>
-                </div>
+    <AppLayout
+        title="Comunidades y Sectores"
+        subtitle="Administra el catálogo de sectores disponibles en el registro de estudiantes (Lagunillas - Mérida)"
+    >
+        <div class="space-y-5 max-w-7xl mx-auto pb-10">
+            <!-- Action Row -->
+            <div v-if="$can('settings.manage')" class="flex justify-end">
+                <button
+                    type="button"
+                    @click="openCreateModal"
+                    class="flex items-center justify-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer"
+                >
+                    <i class="fas fa-plus"></i>
+                    Nueva Comunidad
+                </button>
             </div>
 
             <!-- Toolbar Mobile-First (Buscador, Filtros rápidos y Ordenamiento) -->

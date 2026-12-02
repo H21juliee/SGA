@@ -86,91 +86,83 @@ const formatDate = (dateStr) => {
 </script>
 
 <template>
-    <AppLayout title="Historial de Asistencia">
-        <div class="space-y-8 max-w-12xl mx-auto">
+    <AppLayout
+        title="Matriz de Asistencia"
+        :subtitle="`${subject.name} · ${section.grade_level?.name} · Sección ${section.name}`"
+    >
+        <div class="space-y-6 max-w-7xl mx-auto">
             <!-- Header & Breadcrumbs -->
-            <div class="animate-fade-in-up">
-                <div class="flex items-center gap-3 mb-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
                     <Link href="/attendance"
-                          class="w-9 h-9 rounded-xl bg-white text-slate-400 hover:text-emerald-600 shadow-sm flex items-center justify-center transition-all hover:-translate-x-1 border border-slate-100"
+                          class="w-9 h-9 rounded-xl bg-[var(--ui-bg-surface)] text-muted hover:text-inst flex items-center justify-center transition-all hover:-translate-x-1 border border-[var(--ui-border)]"
                           title="Volver a Asistencia">
                         <i class="fas fa-arrow-left text-xs"></i>
                     </Link>
-                    <nav class="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                        <Link href="/attendance" class="hover:text-emerald-600 transition-colors">Asistencia</Link>
+                    <nav class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-muted">
+                        <Link href="/attendance" class="hover:text-inst transition-colors">Asistencia</Link>
                         <i class="fas fa-chevron-right text-[8px]"></i>
-                        <span class="text-slate-600">Historial de Matriz</span>
+                        <span class="text-main">Historial de Matriz</span>
                     </nav>
                 </div>
 
-                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-                    <div>
-                        <h1 class="text-3xl font-extrabold text-slate-800">
-                            Matriz de <span class="gradient-text">Asistencia</span>
-                        </h1>
-                        <p class="text-slate-400 font-bold uppercase tracking-widest text-xs mt-2">
-                            {{ subject.name }} · {{ section.grade_level?.name }} · Sección {{ section.name }}
-                        </p>
-                    </div>
-
-                    <div class="flex flex-col sm:flex-row items-end gap-3">
-                        <div class="flex flex-col gap-2 w-full sm:w-72">
-                            <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Buscar Estudiante</label>
+                <div class="flex flex-col sm:flex-row items-end gap-3">
+                        <div class="flex flex-col gap-1 w-full sm:w-64">
+                            <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Buscar Estudiante</label>
                             <div class="relative">
-                                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 text-xs pointer-events-none"></i>
+                                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-xs pointer-events-none"></i>
                                 <input
                                     v-model="search"
                                     type="text"
                                     placeholder="Nombre o cédula..."
-                                    class="w-full bg-white border-2 border-slate-100 rounded-2xl pl-10 pr-4 py-3 text-slate-700 text-sm font-bold focus:border-emerald-400 focus:ring-0 outline-none transition-all shadow-sm placeholder:text-slate-300 placeholder:font-medium"
+                                    class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl pl-9 pr-4 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all placeholder:text-muted"
                                 />
-                                <button v-if="search" @click="search = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition-colors">
+                                <button v-if="search" @click="search = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-main transition-colors">
                                     <i class="fas fa-times-circle"></i>
                                 </button>
                             </div>
                         </div>
-                        <div class="flex flex-col gap-2 min-w-[200px]">
-                            <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Filtrar por Lapso</label>
+                        <div class="flex flex-col gap-1 min-w-[190px]">
+                            <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Filtrar por Lapso</label>
                         <div class="relative">
                             <select 
                                 v-model="selectedLapseId" 
                                 @change="changeLapse"
-                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:border-emerald-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm"
+                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer"
                             >
                                 <option v-for="l in allLapses" :key="l.id" :value="l.id">{{ l.name }}</option>
                             </select>
-                            <i class="fas fa-filter absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+                            <i class="fas fa-filter absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
                         </div>
                         </div><!-- end lapse selector -->
                     </div><!-- end flex row -->
-                </div>
             </div>
 
             <!-- Matrix Table -->
-            <div class="glass-card rounded-3xl shadow-2xl overflow-hidden animate-fade-in-up" style="animation-delay: 100ms">
+            <div class="card-modern rounded-2xl overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left border-collapse">
                         <thead>
-                            <tr class="bg-slate-50/80 border-b border-slate-100">
-                                <th class="px-6 py-4 text-xs font-black text-slate-400 uppercase tracking-widest sticky left-0 bg-slate-50 z-20 min-w-[220px]">Estudiante</th>
-                                <th v-for="date in dates" :key="date" class="px-2 py-4 text-center text-[10px] font-black text-slate-500 uppercase min-w-[70px] leading-tight border-l border-slate-100/50">
+                            <tr class="bg-[var(--ui-bg-subtle)] border-b border-[var(--ui-border)]">
+                                <th class="px-5 py-3.5 text-xs font-bold text-muted uppercase tracking-wider sticky left-0 bg-[var(--ui-bg-subtle)] z-20 min-w-[220px]">Estudiante</th>
+                                <th v-for="date in dates" :key="date" class="px-2 py-3.5 text-center text-[10px] font-bold text-muted uppercase min-w-[70px] leading-tight border-l border-[var(--ui-border-subtle)]">
                                     {{ formatDate(date).split('/').slice(0,2).join('/') }}<br/>
-                                    <span class="text-[8px] text-slate-300 font-bold">{{ formatDate(date).split('/')[2] }}</span>
+                                    <span class="text-[9px] opacity-60 font-semibold">{{ formatDate(date).split('/')[2] }}</span>
                                 </th>
-                                <th class="px-6 py-4 text-center text-xs font-black text-slate-400 uppercase tracking-widest bg-slate-50/80 border-l border-slate-100">Faltas</th>
-                                <th class="px-6 py-4 text-center text-xs font-black text-slate-400 uppercase tracking-widest bg-slate-50/80 border-l border-slate-100">% Asist.</th>
+                                <th class="px-5 py-3.5 text-center text-xs font-bold text-muted uppercase tracking-wider bg-[var(--ui-bg-subtle)] border-l border-[var(--ui-border)]">Faltas</th>
+                                <th class="px-5 py-3.5 text-center text-xs font-bold text-muted uppercase tracking-wider bg-[var(--ui-bg-subtle)] border-l border-[var(--ui-border)]">% Asist.</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <tr v-for="row in filteredMatrix" :key="row.id" class="group hover:bg-slate-50 transition-colors">
-                                <td class="px-6 py-4 sticky left-0 bg-white group-hover:bg-slate-50 z-10 border-r border-slate-100 transition-colors">
-                                    <p class="font-bold text-slate-700 leading-tight">{{ row.name }}</p>
-                                    <p class="text-[11px] font-medium text-slate-400 mt-0.5">{{ row.cedula }}</p>
+                        <tbody class="divide-y divide-[var(--ui-border-subtle)]">
+                            <tr v-for="row in filteredMatrix" :key="row.id" class="group hover:bg-[var(--inst-primary-soft)]/30 transition-colors">
+                                <td class="px-5 py-3.5 sticky left-0 bg-[var(--ui-bg-surface)] z-10 border-r border-[var(--ui-border)] transition-colors">
+                                    <p class="font-bold text-main leading-tight">{{ row.name }}</p>
+                                    <p class="text-[11px] font-medium text-muted mt-0.5">{{ row.cedula }}</p>
                                 </td>
-                                <td v-for="date in dates" :key="date" class="px-1 py-3 text-center border-l border-slate-50">
+                                <td v-for="date in dates" :key="date" class="px-1 py-2.5 text-center border-l border-[var(--ui-border-subtle)]">
                                     <div 
                                         v-if="row.attendance[date.substring(0, 10)]"
-                                        class="inline-flex items-center justify-center w-9 h-9 rounded-xl text-[11px] font-black relative group/cell transition-all shadow-sm"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-xl text-[11px] font-extrabold relative transition-all"
                                         :class="getStatusColor(row.attendance[date.substring(0, 10)].status)"
                                         :title="row.attendance[date.substring(0, 10)].notes || ''"
                                     >
@@ -179,26 +171,26 @@ const formatDate = (dateStr) => {
                                         <!-- Note Indicator -->
                                         <div 
                                             v-if="row.attendance[date.substring(0, 10)].notes" 
-                                            class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-primary-500 rounded-full border-2 border-white shadow-sm"
+                                            class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#0044CC] rounded-full border-2 border-[var(--ui-bg-surface)]"
                                         ></div>
                                     </div>
-                                    <div v-else class="text-slate-200 font-black">-</div>
+                                    <div v-else class="text-muted opacity-30 font-bold">-</div>
                                 </td>
-                                <td class="px-6 py-4 text-center font-black border-l border-slate-100" :class="row.totalAbsences > 3 ? 'text-red-500' : 'text-slate-400'">
+                                <td class="px-5 py-3.5 text-center font-extrabold tabular-nums border-l border-[var(--ui-border)]" :class="row.totalAbsences > 3 ? 'text-[var(--status-danger)]' : 'text-muted'">
                                     {{ row.totalAbsences }}
                                 </td>
-                                <td class="px-6 py-4 text-center border-l border-slate-100">
+                                <td class="px-5 py-3.5 text-center border-l border-[var(--ui-border)]">
                                     <div class="flex flex-col items-center gap-1">
                                         <span 
-                                            class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm"
-                                            :class="row.attendanceRate < 75 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'"
+                                            class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider tabular-nums"
+                                            :class="row.attendanceRate < 75 ? 'bg-[var(--status-danger-soft)] text-[var(--status-danger)]' : 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'"
                                         >
                                             {{ row.attendanceRate }}%
                                         </span>
-                                        <div class="w-12 h-1 bg-slate-100 rounded-full overflow-hidden">
+                                        <div class="w-12 h-1 bg-[var(--ui-border)] rounded-full overflow-hidden">
                                             <div 
                                                 class="h-full transition-all duration-500" 
-                                                :class="row.attendanceRate < 75 ? 'bg-red-400' : 'bg-emerald-400'"
+                                                :class="row.attendanceRate < 75 ? 'bg-[#DC3545]' : 'bg-[#28A745]'"
                                                 :style="{ width: `${row.attendanceRate}%` }"
                                             ></div>
                                         </div>
@@ -210,41 +202,41 @@ const formatDate = (dateStr) => {
                 </div>
                 
                 <!-- Empty search state -->
-                <div v-if="dates.length > 0 && filteredMatrix.length === 0" class="p-12 text-center">
-                    <div class="w-14 h-14 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-200">
-                        <i class="fas fa-search text-xl"></i>
+                <div v-if="dates.length > 0 && filteredMatrix.length === 0" class="p-10 text-center">
+                    <div class="w-12 h-12 bg-[var(--ui-bg-subtle)] rounded-full flex items-center justify-center mx-auto mb-3 text-muted">
+                        <i class="fas fa-search text-lg"></i>
                     </div>
-                    <p class="text-slate-400 font-bold text-sm">Sin resultados para <span class="text-slate-600">"{{ search }}"</span></p>
-                    <button @click="search = ''" class="mt-3 text-xs font-black text-emerald-500 hover:text-emerald-600 uppercase tracking-wider">Limpiar búsqueda</button>
+                    <p class="text-muted font-semibold text-sm">Sin resultados para <span class="text-main">"{{ search }}"</span></p>
+                    <button @click="search = ''" class="mt-2 text-xs font-bold text-inst hover:underline uppercase tracking-wider">Limpiar búsqueda</button>
                 </div>
 
                 <!-- Empty State -->
-                <div v-if="enrollments.length === 0" class="p-20 text-center animate-fade-in">
-                    <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-200">
-                        <i class="fas fa-folder-open text-2xl"></i>
+                <div v-if="enrollments.length === 0" class="p-16 text-center">
+                    <div class="w-14 h-14 bg-[var(--ui-bg-subtle)] rounded-full flex items-center justify-center mx-auto mb-3 text-muted">
+                        <i class="fas fa-folder-open text-xl"></i>
                     </div>
-                    <h3 class="text-lg font-bold text-slate-400">Sin estudiantes inscritos</h3>
-                    <p class="text-slate-300 text-sm mt-1">No hay estudiantes inscritos en esta sección para este lapso.</p>
+                    <h3 class="text-base font-bold text-main">Sin estudiantes inscritos</h3>
+                    <p class="text-muted text-xs mt-1">No hay estudiantes inscritos en esta sección para este lapso.</p>
                 </div>
             </div>
 
             <!-- Legend Section -->
-            <div class="flex flex-wrap items-center justify-center gap-8 p-6 bg-white rounded-3xl border border-slate-100 shadow-sm animate-fade-in-up" style="animation-delay: 200ms">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-[10px] font-black shadow-sm">P</div>
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Presente</span>
+            <div class="flex flex-wrap items-center justify-center gap-6 p-4 card-modern rounded-2xl">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-[var(--status-success-soft)] text-[var(--status-success-text)] flex items-center justify-center text-[10px] font-bold">P</div>
+                    <span class="text-[10px] font-bold text-muted uppercase tracking-wider">Presente</span>
                 </div>
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-[10px] font-black shadow-sm">A</div>
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Ausente</span>
+                <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-[var(--status-danger-soft)] text-[var(--status-danger)] flex items-center justify-center text-[10px] font-bold">A</div>
+                    <span class="text-[10px] font-bold text-muted uppercase tracking-wider">Ausente</span>
                 </div>
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-[10px] font-black shadow-sm">T</div>
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tarde</span>
+                <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-[var(--status-warning-soft)] text-[var(--status-warning-text)] flex items-center justify-center text-[10px] font-bold">T</div>
+                    <span class="text-[10px] font-bold text-muted uppercase tracking-wider">Tarde</span>
                 </div>
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-[10px] font-black shadow-sm">J</div>
-                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Justificado</span>
+                <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-[var(--inst-primary-soft)] text-inst flex items-center justify-center text-[10px] font-bold">J</div>
+                    <span class="text-[10px] font-bold text-muted uppercase tracking-wider">Justificado</span>
                 </div>
             </div>
         </div>

@@ -1,15 +1,13 @@
 <template>
-    <AppLayout title="Carga Académica">
+    <AppLayout
+        title="Planificación de Carga Académica"
+        subtitle="Asigna docentes a las materias por sección"
+    >
         <div class="space-y-6">
-            <!-- Header & Filter -->
-            <div class="glass-card rounded-2xl p-6 flex flex-col md:flex-row gap-4 justify-between items-center">
-                <div>
-                    <h2 class="text-2xl font-bold text-slate-800">Planificación de Carga Académica</h2>
-                    <p class="text-slate-500 text-sm">Asigna docentes a las materias por sección</p>
-                </div>
-                
+            <!-- Filter -->
+            <div class="glass-card rounded-2xl p-4 sm:p-5 flex justify-end">
                 <div class="w-full md:w-64">
-                    <label class="block text-sm font-bold text-slate-700 mb-1">Año Escolar</label>
+                    <label class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1">Año Escolar</label>
                     <select v-model="schoolYearId" @change="loadData" class="w-full rounded-xl border-slate-200 shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <option value="">Seleccione un año...</option>
                         <option v-for="year in years" :key="year.id" :value="year.id">

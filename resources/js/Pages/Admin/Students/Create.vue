@@ -594,26 +594,23 @@ function submit() {
 </script>
 
 <template>
-    <AppLayout title="Ficha de Registro de Estudiante">
+    <AppLayout
+        title="Registro Integral de Estudiante"
+        subtitle="Ficha socioeducativa, médica y comunitaria"
+    >
         <div class="max-w-12xl mx-auto space-y-6 pb-12">
             <!-- Barra Superior y Breadcrumb -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-in-up">
-                <div>
-                    <div class="flex items-center gap-2 text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                        <Link href="/admin/students" class="hover:text-primary-600 transition-colors">Directorio</Link>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2 text-xs font-bold text-muted uppercase tracking-wider">
+                        <Link href="/admin/students" class="hover:text-inst transition-colors">Directorio</Link>
                         <span>/</span>
-                        <span class="text-primary-600">Nuevo Estudiante</span>
+                        <span class="text-inst">Nuevo Estudiante</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <h1 class="text-3xl font-extrabold text-slate-800">
-                            Registro Integral de <span class="gradient-text">Estudiante</span>
-                        </h1>
-                        <span v-if="lastSavedTime" class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[11px] font-bold shadow-xs">
-                            <i class="fas fa-check-circle text-emerald-500"></i>
-                            Guardado auto {{ lastSavedTime }}
-                        </span>
-                    </div>
-                    <p class="text-slate-400 text-xs font-bold mt-1">Ficha socioeducativa, médica y comunitaria</p>
+                    <span v-if="lastSavedTime" class="inline-flex items-center gap-1.5 px-3 py-1 bg-[var(--status-success-soft)] text-[var(--status-success-text)] border border-[#28A745]/25 rounded-full text-[11px] font-bold">
+                        <i class="fas fa-check-circle"></i>
+                        Guardado auto {{ lastSavedTime }}
+                    </span>
                 </div>
 
                 <div class="flex items-center gap-2 self-start sm:self-auto flex-wrap">

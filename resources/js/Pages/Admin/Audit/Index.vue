@@ -1,17 +1,9 @@
 <template>
-  <AppLayout title="Auditoría y Trazabilidad">
+  <AppLayout
+    title="Auditoría y Trazabilidad"
+    subtitle="Registro completo de acciones críticas y cambios en el sistema"
+  >
     <div class="space-y-6 max-w-12xl mx-auto pb-10">
-      <!-- Header Section -->
-      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 animate-fade-in-up">
-        <div>
-          <h1 class="text-3xl font-extrabold text-slate-800">
-            <i class="fas fa-search text-primary-500 mr-2"></i>
-            Auditoría y <span class="gradient-text">Trazabilidad</span>
-          </h1>
-          <p class="text-slate-400 font-bold mt-2 text-sm">Registro completo de acciones críticas y cambios en el sistema</p>
-        </div>
-      </div>
-
       <!-- Toolbar (Filters and Tabs) -->
       <div class="glass-card rounded-3xl p-5 shadow-xl animate-fade-in-up flex flex-col gap-5" style="animation-delay: 50ms">
         

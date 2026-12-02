@@ -143,18 +143,14 @@ function destroy(subject) {
 </script>
 
 <template>
-    <AppLayout title="Pensum de Materias">
-        <div class="space-y-8 max-w-7xl mx-auto pb-10">
-            <!-- Header Section -->
-            <div class="flex flex-col lg:flex-row gap-6 items-center justify-between animate-fade-in-up">
-                <div>
-                    <h2 class="text-3xl font-extrabold text-slate-800">
-                        Materias y <span class="gradient-text">Pensum</span>
-                    </h2>
-                    <p class="text-slate-400 font-medium mt-2">Gestiona las asignaturas impartidas en cada nivel académico</p>
-                </div>
-                
-                <div class="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
+    <AppLayout
+        title="Materias y Pensum"
+        subtitle="Gestiona las asignaturas impartidas en cada nivel académico"
+    >
+        <div class="space-y-6 max-w-7xl mx-auto pb-10">
+            <!-- Search & Action Row -->
+            <div class="flex flex-col sm:flex-row gap-3 items-center justify-end">
+                <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
                     <!-- Buscador -->
                     <div class="relative flex-1 sm:min-w-[250px]">
                         <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>

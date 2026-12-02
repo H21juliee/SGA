@@ -177,18 +177,15 @@ function toggleLapse(lapse, year) {
 </script>
 
 <template>
-    <AppLayout title="Períodos Escolares">
-        <div class="space-y-8 max-w-12xl mx-auto">
-            <!-- Header Section -->
-            <div class="flex flex-col sm:flex-row justify-between items-center animate-fade-in-up">
-                <div>
-                    <h2 class="text-3xl font-extrabold text-slate-800">
-                        Gestión de <span class="gradient-text">Períodos Escolares</span>
-                    </h2>
-                    <p class="text-slate-400 font-medium mt-2">Administra los períodos académicos (ej. 2024-2025) y lapsos escolares</p>
-                </div>
-                <button v-if="$can('school_years.manage')" @click="openCreateModal"
-                    class="flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary-600/20 hover:bg-primary-500 hover:-translate-y-0.5 transition-all w-full sm:w-auto"
+    <AppLayout
+        title="Períodos Escolares"
+        subtitle="Administra los períodos académicos y lapsos escolares"
+    >
+        <div class="space-y-6 max-w-12xl mx-auto">
+            <!-- Action Row -->
+            <div v-if="$can('school_years.manage')" class="flex justify-end">
+                <button @click="openCreateModal"
+                    class="flex items-center justify-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl w-full sm:w-auto cursor-pointer"
                 >
                     <i class="fas fa-plus"></i>
                     Nuevo Período Escolar

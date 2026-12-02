@@ -1,20 +1,14 @@
 <template>
-    <AppLayout title="Dashboard">
-        <div class="space-y-8 max-w-7xl mx-auto pb-10">
-            <!-- Welcome Header -->
-            <div class="animate-fade-in-up flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 class="text-3xl lg:text-4xl font-extrabold text-slate-800 tracking-tight">
-                        Bienvenido, <span class="gradient-text">{{ user?.name }}</span>
-                    </h1>
-                    <p class="text-slate-400 font-medium mt-1">
-                        Panel de control — {{ primaryRoleName }}
-                    </p>
-                </div>
-                
-                <div v-if="activeYear" class="flex items-center gap-2 self-start md:self-auto px-4 py-2 rounded-2xl bg-white/70 shadow-sm border border-slate-100">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span class="text-xs font-bold text-slate-600">Año Activo: {{ activeYear.name }}</span>
+    <AppLayout
+        title="Bienvenido"
+        subtitle="Resumen Académico"
+    >
+        <div class="space-y-5 max-w-7xl mx-auto">
+            <!-- Año escolar solo visible en móvil (en escritorio ya aparece en la cabecera) -->
+            <div v-if="activeYear" class="md:hidden flex justify-end">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-[11px] font-semibold text-muted">
+                    <span class="w-2 h-2 rounded-full bg-[#28A745]"></span>
+                    <span>Año: <strong class="text-main">{{ activeYear.name }}</strong></span>
                 </div>
             </div>
 
@@ -22,210 +16,260 @@
             <!-- 1. BLOQUE SUPERADMIN / ADMINISTRADOR                          -->
             <!-- ============================================================= -->
             <template v-if="isAdminOrSuperAdmin">
-                <!-- Admin Stats Grid -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Tarjetas KPI Compactas -->
+                <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                     <div
-                        v-for="(card, index) in adminCards"
+                        v-for="card in adminCards"
                         :key="card.title"
-                        class="glass-card rounded-3xl p-6 shadow-xl relative overflow-hidden group hover:-translate-y-1 transition-all duration-300"
-                        :class="`animate-fade-in-up`"
-                        :style="{ animationDelay: `${(index + 1) * 80}ms` }"
+                        class="card-modern card-kpi rounded-xl p-3 sm:p-4 flex flex-col justify-between"
+                        :class="card.cardAccent"
                     >
-                        <div
-                            class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r scale-x-0 origin-left transition-transform duration-500 group-hover:scale-x-100"
-                            :class="card.barGradient"
-                        ></div>
-
-                        <div class="relative flex flex-col h-full">
+                        <div class="flex items-center justify-between mb-2 sm:mb-2.5">
                             <div
-                                class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300"
+                                class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center"
                                 :class="card.iconClass"
                             >
-                                <i :class="card.faIcon"></i>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path
+                                        v-for="(d, idx) in getCardIconPaths(card.icon)"
+                                        :key="idx"
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        :d="d"
+                                    />
+                                </svg>
                             </div>
+                            <span
+                                class="px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold uppercase tracking-wider"
+                                :class="card.badgeClass"
+                            >
+                                {{ card.badge }}
+                            </span>
+                        </div>
 
-                            <p class="text-slate-400 font-medium text-sm mb-1">{{ card.title }}</p>
-                            <h3 class="text-3xl font-extrabold text-slate-800">{{ card.value }}</h3>
-                            
-                            <div class="mt-4 flex items-center gap-1.5 text-xs font-bold" :class="card.badgeColor">
-                                <i class="fas fa-chart-line"></i>
-                                <span>{{ card.subtitle }}</span>
+                        <div>
+                            <div class="text-[11px] font-medium text-muted truncate">{{ card.title }}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-main tabular-nums mt-0.5 truncate">
+                                {{ card.value }}
                             </div>
+                        </div>
+
+                        <div
+                            class="text-[10px] sm:text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[var(--ui-border-subtle)]"
+                            :class="card.footerColor"
+                        >
+                            <span class="truncate">{{ card.subtitle }}</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Middle Row: Grade Progress & Attendance -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <!-- Progreso de Carga de Calificaciones por Lapso (2 Cols) -->
-                    <div class="lg:col-span-2 glass-card rounded-3xl p-6 sm:p-8 shadow-xl animate-fade-in-up" style="animation-delay: 350ms">
-                        <div class="flex items-center justify-between mb-6">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center text-lg shadow-sm">
-                                    <i class="fas fa-tasks"></i>
+                <!-- Sección media: Progreso Global de Calificaciones y Asistencia de Hoy -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <!-- Progreso Global de Calificaciones (2 cols) -->
+                    <div class="lg:col-span-2 card-modern rounded-2xl p-5">
+                        <div class="flex items-center justify-between gap-3 mb-5">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                                    </svg>
                                 </div>
-                                <div>
-                                    <h3 class="text-lg font-bold text-slate-800">Progreso Global de Calificaciones</h3>
-                                    <p class="text-xs text-slate-400 font-medium">Avance de carga de notas en el año escolar</p>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-main truncate">Progreso Global de Calificaciones</h3>
+                                    <p class="text-xs text-muted truncate">Avance de carga de notas en el año escolar</p>
                                 </div>
                             </div>
-                            <Link href="/grades" class="text-xs font-bold text-primary-600 hover:text-primary-700 flex items-center gap-1">
-                                Ver Calificaciones <i class="fas fa-arrow-right text-[10px]"></i>
+                            <Link
+                                href="/grades"
+                                class="text-xs font-semibold text-inst px-3 py-1.5 rounded-lg hover:bg-[var(--inst-primary-soft)] transition shrink-0"
+                            >
+                                Ver Calificaciones →
                             </Link>
                         </div>
 
-                        <div v-if="gradeProgress && gradeProgress.length > 0" class="space-y-5">
+                        <div v-if="gradeProgress && gradeProgress.length > 0" class="space-y-3.5">
                             <div
                                 v-for="lapse in gradeProgress"
                                 :key="lapse.id"
-                                class="p-4 rounded-2xl bg-white/60 border border-slate-100 hover:border-slate-200 transition-all shadow-sm"
+                                class="p-3.5 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)]"
                             >
-                                <div class="flex items-center justify-between mb-2">
-                                    <div class="flex items-center gap-2.5">
-                                        <span class="font-extrabold text-sm text-slate-800">{{ lapse.name }}</span>
+                                <div class="flex items-center justify-between gap-2 mb-2.5">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="text-xs font-bold text-main truncate">{{ lapse.name }}</span>
                                         <span
-                                            class="text-[10px] font-black uppercase px-2 py-0.5 rounded-md tracking-wider border"
-                                            :class="lapse.is_open 
-                                                ? 'bg-emerald-50 text-emerald-600 border-emerald-200' 
-                                                : 'bg-slate-100 text-slate-400 border-slate-200'"
+                                            class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0"
+                                            :class="lapse.is_open
+                                                ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]'
+                                                : 'bg-[var(--ui-border)] text-muted'"
                                         >
                                             {{ lapse.is_open ? 'Abierto' : 'Cerrado' }}
                                         </span>
                                     </div>
-                                    <div class="text-right">
-                                        <span class="text-sm font-black text-slate-700">{{ lapse.percentage }}%</span>
-                                        <span class="text-[11px] text-slate-400 ml-1.5 font-medium">({{ lapse.loaded }} / {{ lapse.expected }} notas)</span>
+                                    <div class="text-xs font-bold text-main tabular-nums shrink-0">
+                                        {{ lapse.percentage }}%
+                                        <span class="font-normal text-muted ml-1">({{ lapse.loaded }} / {{ lapse.expected }} notas)</span>
                                     </div>
                                 </div>
 
-                                <!-- Progress bar -->
-                                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden p-0.5 shadow-inner">
+                                <div class="w-full h-2 rounded-full bg-[var(--ui-border)] overflow-hidden">
                                     <div
-                                        class="h-full rounded-full transition-all duration-700 shadow-sm"
-                                        :class="lapse.percentage >= 100 
-                                            ? 'bg-gradient-to-r from-emerald-500 to-teal-400' 
-                                            : (lapse.percentage >= 50 ? 'bg-gradient-to-r from-primary-500 to-primary-400' : 'bg-gradient-to-r from-amber-400 to-orange-400')"
+                                        class="h-full rounded-full transition-all duration-700"
+                                        :class="lapse.percentage >= 100
+                                            ? 'bg-[#28A745]'
+                                            : (lapse.percentage > 0 ? 'bg-gradient-to-r from-[#003399] to-[#2563EB]' : 'bg-[var(--text-secondary)]/40')"
                                         :style="{ width: `${Math.min(lapse.percentage, 100)}%` }"
                                     ></div>
                                 </div>
                             </div>
                         </div>
 
-                        <div v-else class="text-center py-8 text-slate-400 text-sm font-medium">
-                            <i class="fas fa-info-circle text-2xl mb-2 text-slate-300"></i>
-                            <p>No hay lapsos registrados en el año escolar activo.</p>
+                        <div
+                            v-else
+                            class="rounded-xl border border-dashed border-[var(--ui-border)] bg-[var(--ui-bg-subtle)]/60 py-8 px-4 text-center text-muted text-xs font-medium"
+                        >
+                            No hay lapsos registrados en el año escolar activo.
                         </div>
                     </div>
 
-                    <!-- Asistencia de Hoy (1 Col) -->
-                    <div class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl animate-fade-in-up flex flex-col justify-between" style="animation-delay: 450ms">
+                    <!-- Asistencia de Hoy (1 col) -->
+                    <div class="card-modern rounded-2xl p-5 flex flex-col justify-between">
                         <div>
-                            <div class="flex items-center justify-between mb-6">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg shadow-sm">
-                                        <i class="fas fa-user-check"></i>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M8.5 11a4 4 0 100-8 4 4 0 000 8zM17 11l2 2 4-4" />
+                                        </svg>
                                     </div>
-                                    <div>
-                                        <h3 class="text-lg font-bold text-slate-800">Asistencia de Hoy</h3>
-                                        <p class="text-xs text-slate-400 font-medium">Resumen del día</p>
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-bold text-main truncate">Asistencia de Hoy</h3>
+                                        <p class="text-xs text-muted truncate">Resumen del día</p>
                                     </div>
                                 </div>
-                                <Link href="/attendance" class="text-xs font-bold text-teal-600 hover:text-teal-700">
-                                    <i class="fas fa-external-link-alt"></i>
+                                <Link
+                                    href="/attendance"
+                                    title="Ir a Asistencia"
+                                    class="p-1.5 rounded-lg text-inst hover:bg-[var(--inst-primary-soft)] transition shrink-0"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />
+                                    </svg>
                                 </Link>
                             </div>
 
-                            <div v-if="todayAttendance.total > 0" class="space-y-3">
-                                <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                            <div v-if="todayAttendance.total > 0" class="space-y-2.5">
+                                <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--status-success-soft)] border border-[#28A745]/20">
                                     <div class="flex items-center gap-2">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                                        <span class="text-xs font-bold text-emerald-800">Presentes</span>
+                                        <span class="w-2 h-2 rounded-full bg-[#28A745]"></span>
+                                        <span class="text-xs font-bold text-[var(--status-success-text)]">Presentes</span>
                                     </div>
-                                    <span class="text-sm font-black text-emerald-700">{{ todayAttendance.present }}</span>
+                                    <span class="text-sm font-extrabold tabular-nums text-[var(--status-success-text)]">{{ todayAttendance.present }}</span>
                                 </div>
 
-                                <div class="flex items-center justify-between p-3 rounded-xl bg-red-50/70 border border-red-100">
+                                <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--status-danger-soft)] border border-[#DC3545]/20">
                                     <div class="flex items-center gap-2">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
-                                        <span class="text-xs font-bold text-red-800">Ausentes</span>
+                                        <span class="w-2 h-2 rounded-full bg-[#DC3545]"></span>
+                                        <span class="text-xs font-bold text-[var(--status-danger)]">Ausentes</span>
                                     </div>
-                                    <span class="text-sm font-black text-red-700">{{ todayAttendance.absent }}</span>
+                                    <span class="text-sm font-extrabold tabular-nums text-[var(--status-danger)]">{{ todayAttendance.absent }}</span>
                                 </div>
 
-                                <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+                                <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--status-warning-soft)] border border-[#FFC107]/25">
                                     <div class="flex items-center gap-2">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                                        <span class="text-xs font-bold text-amber-800">Retardos</span>
+                                        <span class="w-2 h-2 rounded-full bg-[#FFC107]"></span>
+                                        <span class="text-xs font-bold text-[var(--status-warning-text)]">Retardos</span>
                                     </div>
-                                    <span class="text-sm font-black text-amber-700">{{ todayAttendance.late }}</span>
+                                    <span class="text-sm font-extrabold tabular-nums text-[var(--status-warning-text)]">{{ todayAttendance.late }}</span>
                                 </div>
 
-                                <div class="flex items-center justify-between p-3 rounded-xl bg-sky-50/70 border border-sky-100">
+                                <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--inst-primary-soft)] border border-[#003399]/15 dark:border-[#7BA8FF]/20">
                                     <div class="flex items-center gap-2">
-                                        <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
-                                        <span class="text-xs font-bold text-sky-800">Justificados</span>
+                                        <span class="w-2 h-2 rounded-full bg-[#0044CC] dark:bg-[#7BA8FF]"></span>
+                                        <span class="text-xs font-bold text-inst">Justificados</span>
                                     </div>
-                                    <span class="text-sm font-black text-sky-700">{{ todayAttendance.excused }}</span>
+                                    <span class="text-sm font-extrabold tabular-nums text-inst">{{ todayAttendance.excused }}</span>
                                 </div>
                             </div>
 
-                            <div v-else class="text-center py-10 text-slate-400 font-medium text-xs">
-                                <i class="fas fa-calendar-day text-3xl mb-2 text-slate-300"></i>
-                                <p>No se ha registrado asistencia en el sistema el día de hoy.</p>
+                            <div
+                                v-else
+                                class="flex-1 rounded-xl border border-dashed border-[var(--ui-border)] bg-[var(--ui-bg-subtle)]/60 flex flex-col items-center justify-center text-center p-5 min-h-[180px]"
+                            >
+                                <div class="w-10 h-10 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted flex items-center justify-center mb-2.5">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                                        <path d="M16 2v4M8 2v4M3 10h18" />
+                                    </svg>
+                                </div>
+                                <p class="text-xs font-medium text-muted max-w-[210px] mb-2.5">
+                                    No se ha registrado asistencia en el sistema el día de hoy.
+                                </p>
+                                <Link href="/attendance" class="text-xs font-semibold text-inst hover:underline">
+                                    Registrar asistencia →
+                                </Link>
                             </div>
                         </div>
 
-                        <div v-if="todayAttendance.total > 0" class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500">
+                        <div
+                            v-if="todayAttendance.total > 0"
+                            class="mt-4 pt-3 border-t border-[var(--ui-border-subtle)] flex items-center justify-between text-xs font-semibold text-muted"
+                        >
                             <span>Total Evaluados:</span>
-                            <span class="text-slate-800 font-black text-sm">{{ todayAttendance.total }}</span>
+                            <span class="text-main font-extrabold text-sm tabular-nums">{{ todayAttendance.total }}</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Bottom Row: Recent Activity Log Feed -->
-                <div class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl animate-fade-in-up" style="animation-delay: 550ms">
-                    <div class="flex items-center justify-between mb-6">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shadow-sm">
-                                <i class="fas fa-shield-alt"></i>
+                <!-- Actividad Reciente del Sistema -->
+                <div class="card-modern rounded-2xl p-5">
+                    <div class="flex items-center justify-between gap-3 mb-4">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                </svg>
                             </div>
-                            <div>
-                                <h3 class="text-lg font-bold text-slate-800">Actividad Reciente del Sistema</h3>
-                                <p class="text-xs text-slate-400 font-medium">Registro de auditoría y operaciones clave</p>
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-bold text-main truncate">Actividad Reciente del Sistema</h3>
+                                <p class="text-xs text-muted truncate">Registro de auditoría y operaciones clave</p>
                             </div>
                         </div>
-                        <Link v-if="can('audit.view')" href="/admin/audit" class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
-                            Ver Auditoría Completa <i class="fas fa-arrow-right text-[10px]"></i>
+                        <Link
+                            v-if="can('audit.view')"
+                            href="/admin/audit"
+                            class="text-xs font-semibold text-inst px-3 py-1.5 rounded-lg hover:bg-[var(--inst-primary-soft)] transition shrink-0"
+                        >
+                            Ver Auditoría →
                         </Link>
                     </div>
 
-                    <div v-if="recentActivity && recentActivity.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div v-if="recentActivity && recentActivity.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                         <div
                             v-for="log in recentActivity"
                             :key="log.id"
-                            class="p-4 rounded-2xl bg-white/60 border border-slate-100 hover:shadow-md transition-all flex flex-col justify-between"
+                            class="p-3.5 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex flex-col justify-between"
                         >
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-2">
-                                    <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[var(--inst-primary-soft)] text-inst">
                                         {{ log.module }}
                                     </span>
-                                    <span class="text-[10px] text-slate-400 font-medium">{{ log.time_ago }}</span>
+                                    <span class="text-[10px] text-muted font-medium">{{ log.time_ago }}</span>
                                 </div>
-                                <p class="text-xs font-semibold text-slate-700 line-clamp-2">{{ log.description }}</p>
+                                <p class="text-xs font-semibold text-main line-clamp-2">{{ log.description }}</p>
                             </div>
 
-                            <div class="mt-3 pt-3 border-t border-slate-100/60 flex items-center gap-2">
-                                <div class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-[9px] font-bold">
-                                    {{ log.user_name?.charAt(0) }}
+                            <div class="mt-3 pt-2.5 border-t border-[var(--ui-border-subtle)] flex items-center gap-2">
+                                <div class="w-5 h-5 rounded-full btn-inst flex items-center justify-center text-[9px] font-bold shrink-0">
+                                    {{ log.user_name?.charAt(0)?.toUpperCase() ?? '?' }}
                                 </div>
-                                <span class="text-[11px] font-bold text-slate-500 truncate">{{ log.user_name }}</span>
+                                <span class="text-[11px] font-semibold text-muted truncate">{{ log.user_name }}</span>
                             </div>
                         </div>
                     </div>
 
-                    <div v-else class="text-center py-6 text-slate-400 text-xs font-medium">
-                        <p>No hay registros recientes de actividad.</p>
+                    <div v-else class="text-center py-6 text-muted text-xs font-medium">
+                        No hay registros recientes de actividad.
                     </div>
                 </div>
             </template>
@@ -234,95 +278,99 @@
             <!-- 2. BLOQUE DOCENTE                                             -->
             <!-- ============================================================= -->
             <template v-else-if="isDocenteOnly">
-                <!-- Teacher KPI Cards -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Tarjetas KPI Docente -->
+                <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                     <div
-                        v-for="(card, index) in teacherCards"
+                        v-for="card in teacherCards"
                         :key="card.title"
-                        class="glass-card rounded-3xl p-6 shadow-xl relative overflow-hidden group hover:-translate-y-1 transition-all duration-300 animate-fade-in-up"
-                        :style="{ animationDelay: `${(index + 1) * 80}ms` }"
+                        class="card-modern card-kpi rounded-xl p-3 sm:p-4 flex flex-col justify-between"
+                        :class="card.cardAccent"
                     >
-                        <div class="relative flex flex-col h-full">
-                            <div
-                                class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300"
-                                :class="card.iconClass"
+                        <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center" :class="card.iconClass">
+                                <i :class="card.faIcon" class="text-sm"></i>
+                            </div>
+                            <span
+                                class="px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold uppercase tracking-wider"
+                                :class="card.badgeClass"
                             >
-                                <i :class="card.faIcon"></i>
-                            </div>
-
-                            <p class="text-slate-400 font-medium text-sm mb-1">{{ card.title }}</p>
-                            <h3 class="text-3xl font-extrabold text-slate-800">{{ card.value }}</h3>
-                            
-                            <div class="mt-4 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-                                <span>{{ card.subtitle }}</span>
-                            </div>
+                                {{ card.badge }}
+                            </span>
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-medium text-muted truncate">{{ card.title }}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-main tabular-nums mt-0.5 truncate">{{ card.value }}</div>
+                        </div>
+                        <div class="text-[10px] sm:text-[11px] font-semibold text-muted mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[var(--ui-border-subtle)] truncate">
+                            {{ card.subtitle }}
                         </div>
                     </div>
                 </div>
 
-                <!-- Teacher Academic Load Cards -->
-                <div class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl animate-fade-in-up" style="animation-delay: 350ms">
-                    <div class="flex items-center justify-between mb-6">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg shadow-sm">
-                                <i class="fas fa-chalkboard-teacher"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-bold text-slate-800">Mis Secciones y Asignaturas</h3>
-                                <p class="text-xs text-slate-400 font-medium">Estado de carga de notas en el lapso actual</p>
-                            </div>
+                <!-- Mis Secciones y Asignaturas -->
+                <div class="card-modern rounded-2xl p-5">
+                    <div class="flex items-center gap-3 mb-5">
+                        <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
+                            <i class="fas fa-chalkboard-teacher text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-main">Mis Secciones y Asignaturas</h3>
+                            <p class="text-xs text-muted">Estado de carga de notas en el lapso actual</p>
                         </div>
                     </div>
 
-                    <div v-if="teacherLoads && teacherLoads.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <div v-if="teacherLoads && teacherLoads.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div
                             v-for="load in teacherLoads"
                             :key="load.id"
-                            class="p-5 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+                            class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex flex-col justify-between"
                         >
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-2">
-                                    <span class="text-xs font-black px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-100">
+                                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[var(--inst-primary-soft)] text-inst">
                                         {{ load.grade_level }} — Sec. {{ load.section_name }}
                                     </span>
-                                    <span class="text-[11px] font-bold text-slate-400">
+                                    <span class="text-[11px] font-semibold text-muted tabular-nums">
                                         {{ load.students_count }} Alumnos
                                     </span>
                                 </div>
 
-                                <h4 class="text-base font-extrabold text-slate-800 mt-2">{{ load.subject_name }}</h4>
+                                <h4 class="text-sm font-bold text-main mt-2">{{ load.subject_name }}</h4>
 
-                                <!-- Progress -->
-                                <div class="mt-4">
-                                    <div class="flex items-center justify-between text-xs font-bold mb-1.5">
-                                        <span class="text-slate-400">Notas Lapso Activo:</span>
-                                        <span :class="load.percentage >= 100 ? 'text-emerald-600 font-black' : 'text-slate-700 font-black'">
+                                <div class="mt-3.5">
+                                    <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+                                        <span class="text-muted">Notas Lapso Activo:</span>
+                                        <span
+                                            class="tabular-nums font-bold"
+                                            :class="load.percentage >= 100 ? 'text-[var(--status-success-text)]' : 'text-main'"
+                                        >
                                             {{ load.grades_loaded }} / {{ load.students_count }} ({{ load.percentage }}%)
                                         </span>
                                     </div>
-                                    <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                                    <div class="w-full bg-[var(--ui-border)] rounded-full h-2 overflow-hidden">
                                         <div
                                             class="h-full rounded-full transition-all duration-500"
-                                            :class="load.percentage >= 100 ? 'bg-emerald-500' : (load.percentage > 0 ? 'bg-teal-500' : 'bg-slate-300')"
+                                            :class="load.percentage >= 100
+                                                ? 'bg-[#28A745]'
+                                                : (load.percentage > 0 ? 'bg-gradient-to-r from-[#003399] to-[#2563EB]' : 'bg-[var(--text-secondary)]/40')"
                                             :style="{ width: `${Math.min(load.percentage, 100)}%` }"
                                         ></div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Actions -->
-                            <div class="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2">
+                            <div class="mt-4 pt-3 border-t border-[var(--ui-border-subtle)] flex items-center gap-2">
                                 <Link
                                     v-if="load.open_lapse_id"
                                     :href="`/grades/${load.section_id}/${load.subject_id}/${load.open_lapse_id}`"
-                                    class="flex-1 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs text-center transition-colors flex items-center justify-center gap-1.5 shadow-sm shadow-teal-600/20"
+                                    class="flex-1 py-2 px-3 rounded-xl btn-inst font-semibold text-xs text-center flex items-center justify-center gap-1.5"
                                 >
                                     <i class="fas fa-file-signature"></i>
                                     <span>Calificar</span>
                                 </Link>
                                 <Link
                                     :href="`/attendance?section_id=${load.section_id}&subject_id=${load.subject_id}`"
-                                    class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
+                                    class="py-2 px-3 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] hover:border-[#003399]/30 dark:hover:border-[#7BA8FF]/40 text-main hover:text-inst font-semibold text-xs transition flex items-center justify-center gap-1.5"
                                     title="Pasar Asistencia"
                                 >
                                     <i class="fas fa-clipboard-check"></i>
@@ -331,9 +379,11 @@
                         </div>
                     </div>
 
-                    <div v-else class="text-center py-10 text-slate-400 font-medium text-xs">
-                        <i class="fas fa-book-open text-3xl mb-2 text-slate-300"></i>
-                        <p>No tienes asignaturas asignadas en el año escolar activo.</p>
+                    <div
+                        v-else
+                        class="rounded-xl border border-dashed border-[var(--ui-border)] bg-[var(--ui-bg-subtle)]/60 text-center py-8 text-muted font-medium text-xs"
+                    >
+                        No tienes asignaturas asignadas en el año escolar activo.
                     </div>
                 </div>
             </template>
@@ -342,27 +392,30 @@
             <!-- 3. BLOQUE SECRETARÍA / OTROS                                  -->
             <!-- ============================================================= -->
             <template v-else>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                     <div
-                        v-for="(card, index) in secretaryCards"
+                        v-for="card in secretaryCards"
                         :key="card.title"
-                        class="glass-card rounded-3xl p-6 shadow-xl relative overflow-hidden group hover:-translate-y-1 transition-all duration-300 animate-fade-in-up"
-                        :style="{ animationDelay: `${(index + 1) * 80}ms` }"
+                        class="card-modern card-kpi rounded-xl p-3 sm:p-4 flex flex-col justify-between"
+                        :class="card.cardAccent"
                     >
-                        <div class="relative flex flex-col h-full">
-                            <div
-                                class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300"
-                                :class="card.iconClass"
+                        <div class="flex items-center justify-between mb-2 sm:mb-2.5">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center" :class="card.iconClass">
+                                <i :class="card.faIcon" class="text-sm"></i>
+                            </div>
+                            <span
+                                class="px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold uppercase tracking-wider"
+                                :class="card.badgeClass"
                             >
-                                <i :class="card.faIcon"></i>
-                            </div>
-
-                            <p class="text-slate-400 font-medium text-sm mb-1">{{ card.title }}</p>
-                            <h3 class="text-3xl font-extrabold text-slate-800">{{ card.value }}</h3>
-                            
-                            <div class="mt-4 flex items-center gap-1.5 text-xs font-bold text-slate-500">
-                                <span>{{ card.subtitle }}</span>
-                            </div>
+                                {{ card.badge }}
+                            </span>
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-medium text-muted truncate">{{ card.title }}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-main tabular-nums mt-0.5 truncate">{{ card.value }}</div>
+                        </div>
+                        <div class="text-[10px] sm:text-[11px] font-semibold text-muted mt-2 sm:mt-2.5 pt-1.5 sm:pt-2 border-t border-[var(--ui-border-subtle)] truncate">
+                            {{ card.subtitle }}
                         </div>
                     </div>
                 </div>
@@ -371,60 +424,90 @@
             <!-- ============================================================= -->
             <!-- ACCIONES RÁPIDAS (ADAPTADAS A PERMISOS)                        -->
             <!-- ============================================================= -->
-            <section class="glass-card rounded-3xl p-8 shadow-xl animate-fade-in-up" style="animation-delay: 600ms">
-                <h3 class="text-xl font-bold text-slate-800 mb-6 flex items-center gap-3">
-                    <div class="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center text-white shadow-lg shadow-amber-500/20">
-                        <i class="fas fa-bolt"></i>
+            <section class="card-modern rounded-2xl p-5">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-9 h-9 rounded-xl kpi-icon-warning flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                        </svg>
                     </div>
-                    Acciones Rápidas
-                </h3>
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <Link v-if="can('students.create') || can('students.view')" href="/admin/students" class="action-btn-hover p-6 border-2 border-dashed border-slate-100 rounded-2xl bg-white/50 flex flex-col items-center gap-4 text-center group transition-all">
-                        <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform" style="background: rgba(51, 107, 135, 0.15); color: #336b87">
-                            <i class="fas fa-user-plus"></i>
+                    <div>
+                        <h3 class="text-sm font-bold text-main">Acciones Rápidas</h3>
+                        <p class="text-xs text-muted">Accesos directos según tus permisos</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <Link
+                        v-if="can('students.create') || can('students.view')"
+                        href="/admin/students"
+                        class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
+                    >
+                        <div class="w-10 h-10 rounded-xl kpi-icon-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <i class="fas fa-user-plus text-sm"></i>
                         </div>
-                        <span class="font-bold text-slate-700 text-sm">Directorio Estudiantes</span>
+                        <span class="font-semibold text-main text-xs">Directorio Estudiantes</span>
                     </Link>
 
-                    <Link v-if="can('enrollments.view') || can('enrollments.create')" href="/admin/enrollments" class="action-btn-hover p-6 border-2 border-dashed border-slate-100 rounded-2xl bg-white/50 flex flex-col items-center gap-4 text-center group transition-all">
-                        <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform" style="background: rgba(16, 185, 129, 0.15); color: #10b981">
-                            <i class="fas fa-user-check"></i>
+                    <Link
+                        v-if="can('enrollments.view') || can('enrollments.create')"
+                        href="/admin/enrollments"
+                        class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
+                    >
+                        <div class="w-10 h-10 rounded-xl kpi-icon-success flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <i class="fas fa-user-check text-sm"></i>
                         </div>
-                        <span class="font-bold text-slate-700 text-sm">Inscripciones</span>
+                        <span class="font-semibold text-main text-xs">Inscripciones</span>
                     </Link>
 
-                    <Link v-if="can('grades.view') || can('grades.edit')" href="/grades" class="action-btn-hover p-6 border-2 border-dashed border-slate-100 rounded-2xl bg-white/50 flex flex-col items-center gap-4 text-center group transition-all">
-                        <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform" style="background: rgba(15, 118, 110, 0.15); color: #0f766e">
-                            <i class="fas fa-file-signature"></i>
+                    <Link
+                        v-if="can('grades.view') || can('grades.edit')"
+                        href="/grades"
+                        class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
+                    >
+                        <div class="w-10 h-10 rounded-xl kpi-icon-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <i class="fas fa-file-signature text-sm"></i>
                         </div>
-                        <span class="font-bold text-slate-700 text-sm">Registrar Notas</span>
+                        <span class="font-semibold text-main text-xs">Registrar Notas</span>
                     </Link>
 
-                    <Link v-if="can('attendance.view') || can('attendance.manage')" href="/attendance" class="action-btn-hover p-6 border-2 border-dashed border-slate-100 rounded-2xl bg-white/50 flex flex-col items-center gap-4 text-center group transition-all">
-                        <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform" style="background: rgba(217, 119, 6, 0.15); color: #d97706">
-                            <i class="fas fa-clipboard-check"></i>
+                    <Link
+                        v-if="can('attendance.view') || can('attendance.manage')"
+                        href="/attendance"
+                        class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
+                    >
+                        <div class="w-10 h-10 rounded-xl kpi-icon-warning flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <i class="fas fa-clipboard-check text-sm"></i>
                         </div>
-                        <span class="font-bold text-slate-700 text-sm">Tomar Asistencia</span>
+                        <span class="font-semibold text-main text-xs">Tomar Asistencia</span>
                     </Link>
 
-                    <Link v-if="can('reports.generate')" href="/reports" class="action-btn-hover p-6 border-2 border-dashed border-slate-100 rounded-2xl bg-white/50 flex flex-col items-center gap-4 text-center group transition-all">
-                        <div class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl group-hover:scale-110 transition-transform" style="background: rgba(2, 132, 199, 0.15); color: #0284c7">
-                            <i class="fas fa-file-pdf"></i>
+                    <Link
+                        v-if="can('reports.generate')"
+                        href="/reports"
+                        class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
+                    >
+                        <div class="w-10 h-10 rounded-xl kpi-icon-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <i class="fas fa-file-pdf text-sm"></i>
                         </div>
-                        <span class="font-bold text-slate-700 text-sm">Boletines y Reportes</span>
+                        <span class="font-semibold text-main text-xs">Boletines y Reportes</span>
                     </Link>
                 </div>
             </section>
 
-            <!-- Warning if no active year -->
-            <div v-if="!activeYear" class="animate-fade-in-up">
-                <div class="glass-card rounded-2xl bg-amber-500/5 border border-amber-500/20 p-6 flex items-start gap-4">
-                    <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl flex-shrink-0">
+            <!-- Alerta si no hay año escolar activo -->
+            <div v-if="!activeYear">
+                <div class="card-modern rounded-2xl bg-[var(--status-warning-soft)] border border-[#FFC107]/30 p-4 sm:p-5 flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl kpi-icon-warning flex items-center justify-center shrink-0">
                         <i class="fas fa-exclamation-triangle"></i>
                     </div>
                     <div>
-                        <h3 class="text-amber-700 font-bold">Atención: No hay un año escolar activo</h3>
-                        <p class="text-slate-500 text-sm mt-1">Configure un año escolar activo desde el módulo de planificación para comenzar la gestión académica.</p>
+                        <h3 class="text-sm font-bold text-[var(--status-warning-text)]">
+                            Atención: No hay un año escolar activo
+                        </h3>
+                        <p class="text-xs text-muted mt-1">
+                            Configure un año escolar activo desde el módulo de planificación para comenzar la gestión académica.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -474,107 +557,169 @@ const primaryRoleName = computed(() => {
     return 'Usuario'
 })
 
-// Cards for Admin
+function getCardIconPaths(name) {
+    const icons = {
+        cap: [
+            'M12 14l9-5-9-5-9 5 9 5z',
+            'M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z',
+        ],
+        enroll: [
+            'M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2',
+            'M8.5 11a4 4 0 100-8 4 4 0 000 8z',
+            'M20 8v6M23 11h-6',
+        ],
+        calendar: [
+            'M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z',
+            'M16 2v4M8 2v4M3 10h18',
+        ],
+        lapses: [
+            'M13 4h3a2 2 0 012 2v14M2 20h3M13 20h9M10 12v.01',
+            'M13 4.562v16.157a1 1 0 01-1.242.97L5 20V5.562a2 2 0 011.515-1.94l4-1A2 2 0 0113 4.561z',
+        ],
+    }
+    return icons[name] || icons.cap
+}
+
+const enrollmentRate = computed(() => {
+    const total = Number(props.stats.total_students ?? 0)
+    const enrolled = Number(props.stats.total_enrollments ?? 0)
+    if (!total) return 'Año'
+    return `${Math.round((enrolled / total) * 1000) / 10}%`
+})
+
+// Tarjetas Admin (mismos datos, diseño institucional)
 const adminCards = computed(() => [
     {
         title: 'Estudiantes Activos',
         value: props.stats.total_students ?? 0,
-        faIcon: 'fas fa-user-graduate',
-        iconClass: 'stat-icon-primary',
-        barGradient: 'from-primary-500 to-primary-500',
-        badgeColor: 'text-primary-500',
-        subtitle: 'Matrícula general'
+        icon: 'cap',
+        badge: 'Total',
+        badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
+        iconClass: 'kpi-icon-primary',
+        cardAccent: '',
+        footerColor: 'text-inst',
+        subtitle: 'Matrícula general',
     },
     {
         title: 'Inscritos en Año',
         value: props.stats.total_enrollments ?? 0,
-        faIcon: 'fas fa-user-check',
-        iconClass: 'stat-icon-success',
-        barGradient: 'from-emerald-400 to-teal-500',
-        badgeColor: 'text-emerald-500',
-        subtitle: 'Año activo'
+        icon: 'enroll',
+        badge: enrollmentRate.value,
+        badgeClass: 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]',
+        iconClass: 'kpi-icon-success',
+        cardAccent: 'card-kpi-success',
+        footerColor: 'text-[var(--status-success-text)]',
+        subtitle: 'Año activo',
     },
     {
         title: 'Año Escolar',
         value: props.stats.school_year ?? '—',
-        faIcon: 'fas fa-calendar-alt',
-        iconClass: 'stat-icon-warning',
-        barGradient: 'from-amber-400 to-orange-500',
-        badgeColor: 'text-amber-500',
-        subtitle: 'Período en curso'
+        icon: 'calendar',
+        badge: 'Vigente',
+        badgeClass: 'bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]',
+        iconClass: 'kpi-icon-warning',
+        cardAccent: 'card-kpi-warning',
+        footerColor: 'text-[var(--status-warning-text)]',
+        subtitle: 'Período en curso',
     },
     {
         title: 'Lapsos Abiertos',
         value: props.stats.open_lapses ?? 0,
-        faIcon: 'fas fa-door-open',
-        iconClass: 'stat-icon-info',
-        barGradient: 'from-cyan-400 to-sky-500',
-        badgeColor: 'text-cyan-500',
-        subtitle: 'Disponibles para carga'
+        icon: 'lapses',
+        badge: 'Activo',
+        badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
+        iconClass: 'kpi-icon-primary',
+        cardAccent: '',
+        footerColor: 'text-inst',
+        subtitle: 'Disponibles para carga',
     },
 ])
 
-// Cards for Teacher
+// Tarjetas Docente
 const teacherCards = computed(() => [
     {
         title: 'Mis Secciones',
         value: props.teacherStats.total_sections ?? 0,
-        faIcon: 'fas fa-users-class',
-        iconClass: 'stat-icon-primary',
-        subtitle: 'Secciones asignadas'
+        faIcon: 'fas fa-users',
+        badge: 'Activas',
+        badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
+        iconClass: 'kpi-icon-primary',
+        cardAccent: '',
+        subtitle: 'Secciones asignadas',
     },
     {
         title: 'Mis Asignaturas',
         value: props.teacherStats.total_subjects ?? 0,
         faIcon: 'fas fa-book',
-        iconClass: 'stat-icon-success',
-        subtitle: 'Carga académica'
+        badge: 'Carga',
+        badgeClass: 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]',
+        iconClass: 'kpi-icon-success',
+        cardAccent: 'card-kpi-success',
+        subtitle: 'Carga académica',
     },
     {
         title: 'Alumnos a Cargo',
         value: props.teacherStats.total_students_reach ?? 0,
         faIcon: 'fas fa-user-graduate',
-        iconClass: 'stat-icon-warning',
-        subtitle: 'Total estudiantes'
+        badge: 'Total',
+        badgeClass: 'bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]',
+        iconClass: 'kpi-icon-warning',
+        cardAccent: 'card-kpi-warning',
+        subtitle: 'Total estudiantes',
     },
     {
         title: 'Lapso Activo',
         value: props.teacherStats.open_lapse_name ?? '—',
         faIcon: 'fas fa-clock',
-        iconClass: 'stat-icon-info',
-        subtitle: 'Período de evaluación'
+        badge: 'Vigente',
+        badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
+        iconClass: 'kpi-icon-primary',
+        cardAccent: '',
+        subtitle: 'Período de evaluación',
     },
 ])
 
-// Cards for Secretary
+// Tarjetas Secretaría / Otros
 const secretaryCards = computed(() => [
     {
         title: 'Estudiantes Activos',
         value: props.stats.total_students ?? 0,
         faIcon: 'fas fa-user-graduate',
-        iconClass: 'stat-icon-primary',
-        subtitle: 'Matrícula general'
+        badge: 'Total',
+        badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
+        iconClass: 'kpi-icon-primary',
+        cardAccent: '',
+        subtitle: 'Matrícula general',
     },
     {
         title: 'Inscripciones Activas',
         value: props.stats.total_enrollments ?? 0,
         faIcon: 'fas fa-id-card',
-        iconClass: 'stat-icon-success',
-        subtitle: 'Período en curso'
+        badge: 'Activas',
+        badgeClass: 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]',
+        iconClass: 'kpi-icon-success',
+        cardAccent: 'card-kpi-success',
+        subtitle: 'Período en curso',
     },
     {
         title: 'Materias Pendientes',
         value: props.secretaryStats.pending_debts ?? 0,
         faIcon: 'fas fa-exclamation-circle',
-        iconClass: 'stat-icon-warning',
-        subtitle: 'Estudiantes en revisión'
+        badge: 'Revisión',
+        badgeClass: 'bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]',
+        iconClass: 'kpi-icon-warning',
+        cardAccent: 'card-kpi-warning',
+        subtitle: 'Estudiantes en revisión',
     },
     {
         title: 'Año Escolar',
         value: props.stats.school_year ?? '—',
         faIcon: 'fas fa-calendar-alt',
-        iconClass: 'stat-icon-info',
-        subtitle: 'Período activo'
+        badge: 'Vigente',
+        badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
+        iconClass: 'kpi-icon-primary',
+        cardAccent: '',
+        subtitle: 'Período activo',
     },
 ])
 </script>

@@ -400,25 +400,19 @@ function submit() {
 </script>
 
 <template>
-    <AppLayout title="Directorio de Estudiantes">
-        <div class="space-y-6 max-w-7xl mx-auto pb-10">
-            <!-- Header Section -->
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 animate-fade-in-up">
-                <div>
-                    <h1 class="text-3xl font-extrabold text-slate-800">
-                        Directorio de <span class="gradient-text">Estudiantes</span>
-                    </h1>
-                    <p class="text-slate-400 font-bold mt-2 text-sm">Administra el registro y datos personales de los alumnos</p>
-                </div>
-
-                <div class="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
-                    <Link v-if="$can('students.create')" :href="'/admin/students/create'"
-                        class="flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary-600/20 hover:bg-primary-500 hover:-translate-y-0.5 transition-all"
-                    >
-                        <i class="fas fa-plus"></i>
-                        Nuevo Estudiante
-                    </Link>
-                </div>
+    <AppLayout
+        title="Directorio de Estudiantes"
+        subtitle="Administra el registro y datos personales de los alumnos"
+    >
+        <div class="space-y-5 max-w-7xl mx-auto pb-10">
+            <!-- Action Row -->
+            <div v-if="$can('students.create')" class="flex justify-end">
+                <Link :href="'/admin/students/create'"
+                    class="flex items-center justify-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl"
+                >
+                    <i class="fas fa-plus"></i>
+                    Nuevo Estudiante
+                </Link>
             </div>
 
             <!-- Toolbar Mobile-First (Search, Quick Grade Filter & Collapsible Filters) -->

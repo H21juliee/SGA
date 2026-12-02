@@ -1,8 +1,10 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3'
+import { useTheme } from '@/Composables/useTheme'
 
 const page = usePage()
+const { theme, toggleTheme } = useTheme()
 
 const form = useForm({
     email: '',
@@ -126,156 +128,183 @@ function submit() {
 </script>
 
 <template>
-    <div class="min-h-screen bg-mesh flex items-center justify-center px-4 relative overflow-hidden">
-        <!-- Background decorations -->
-        <div class="absolute inset-0 overflow-hidden pointer-events-none">
-            <!-- Pulsing color Orbs -->
-            <div class="absolute -top-40 -right-40 w-[500px] h-[500px] bg-primary-200/20 rounded-full blur-[120px] animate-pulse-slow"></div>
-            <div class="absolute -bottom-40 -left-40 w-[500px] h-[500px] bg-accent-200/20 rounded-full blur-[120px] animate-pulse-slow" style="animation-delay: 1.5s"></div>
-        </div>
+    <div class="min-h-screen bg-[var(--ui-bg-main)] text-main flex items-center justify-center px-4 py-8 relative overflow-hidden">
+        <!-- Botón Claro / Oscuro -->
+        <button
+            type="button"
+            @click="toggleTheme"
+            :title="theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            class="fixed top-4 right-4 z-20 w-9 h-9 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted hover:text-inst flex items-center justify-center shadow-sm transition cursor-pointer"
+        >
+            <svg v-if="theme === 'dark'" class="w-4 h-4 text-[#FFD43B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4" />
+                <path stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+        </button>
 
         <div class="relative w-full max-w-4xl animate-fade-in-up">
             <!-- Wide Form Card -->
-            <div class="glass-card rounded-[2.5rem] border-white/60 shadow-2xl shadow-primary-900/10 relative overflow-hidden flex flex-col md:flex-row">
-                <!-- Top accent line -->
-                <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary-500 via-primary-400 to-accent-400 z-10"></div>
-
-                <!-- Left Side: Branding -->
-                <div class="md:w-1/2 p-10 lg:p-14 flex flex-col items-center justify-center bg-gradient-to-br from-primary-50/80 to-white/50 border-r border-slate-100/50 relative overflow-hidden">
-                    <!-- School Logo (if uploaded) -->
-                    <template v-if="$page.props.school?.logo_path">
-                        <div class="relative z-10 animate-fade-in-up text-center">
-                            <img :src="'/storage/' + $page.props.school.logo_path" alt="Logo del Plantel" class="w-auto h-48 md:h-64 object-contain drop-shadow-xl rounded-[2rem] mx-auto" />
-                            <h1 class="text-2xl font-black text-slate-800 tracking-tight leading-tight text-center mt-6">
-                                Sistema de <br/><span class="gradient-text">Gestión Académica</span>
-                            </h1>
-                        </div>
-                    </template>
-                    
-                    <!-- SGA Official Logo (High Res, Large & Clean) -->
-                    <template v-else>
-                        <div class="text-center animate-fade-in-up flex flex-col items-center justify-center p-2">
-                            <img 
-                                src="/pwa-512x512.png" 
-                                alt="SGA - Sistema de Gestión Académica" 
-                                class="w-56 h-56 sm:w-64 sm:h-64 md:w-72 md:h-72 object-contain drop-shadow-2xl hover:scale-105 transition-transform duration-500" 
-                            />
-                        </div>
-                    </template>
+            <div class="card-modern rounded-3xl relative overflow-hidden flex flex-col">
+                <!-- Cintillo tricolor institucional -->
+                <div class="tricolor-ribbon">
+                    <span></span>
+                    <span>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                        <i class="tricolor-star"></i>
+                    </span>
+                    <span></span>
                 </div>
 
-                <!-- Right Side: Login Form -->
-                <div class="md:w-1/2 p-10 lg:p-14 bg-white/40">
-                    <div class="mb-8">
-                        <h2 class="text-2xl font-bold text-slate-800">Bienvenido</h2>
-                        <p class="text-slate-400 font-bold text-xs mt-2 uppercase tracking-widest">Ingresa tus credenciales</p>
+                <div class="flex flex-col md:flex-row">
+                    <!-- Left Side: Branding -->
+                    <div class="md:w-1/2 p-8 lg:p-12 flex flex-col items-center justify-center bg-[var(--ui-bg-subtle)] border-b md:border-b-0 md:border-r border-[var(--ui-border)] relative overflow-hidden">
+                        <!-- School Logo (if uploaded) -->
+                        <template v-if="$page.props.school?.logo_path">
+                            <div class="relative z-10 text-center">
+                                <img :src="'/storage/' + $page.props.school.logo_path" alt="Logo del Plantel" class="w-auto h-44 md:h-56 object-contain drop-shadow-lg rounded-2xl mx-auto" />
+                                <h1 class="text-xl font-extrabold text-main tracking-tight leading-tight text-center mt-5">
+                                    Sistema de <br/><span class="text-inst">Gestión Académica</span>
+                                </h1>
+                            </div>
+                        </template>
+                        
+                        <!-- SGA Official Logo -->
+                        <template v-else>
+                            <div class="text-center flex flex-col items-center justify-center p-2">
+                                <img 
+                                    src="/pwa-512x512.png" 
+                                    alt="SGA - Sistema de Gestión Académica" 
+                                    class="w-48 h-48 sm:w-56 sm:h-56 md:w-64 md:h-64 object-contain drop-shadow-xl hover:scale-105 transition-transform duration-500" 
+                                />
+                            </div>
+                        </template>
                     </div>
 
-                    <!-- Banner de Alerta de Credenciales Incorrectas -->
-                    <div v-if="authError" class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-3 shadow-xs animate-fade-in-up">
-                        <div class="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-rose-500/30">
-                            <i class="fas fa-exclamation-triangle text-xs"></i>
-                        </div>
-                        <span class="leading-tight">{{ authError }}</span>
-                    </div>
-
-                    <form novalidate @submit.prevent="submit" class="space-y-6">
-                        <!-- Email -->
-                        <div class="space-y-2">
-                            <label for="email" class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Correo Electrónico</label>
-                            <div class="relative group">
-                                <input
-                                    id="email"
-                                    v-model="form.email"
-                                    type="email"
-                                    autofocus
-                                    autocomplete="email"
-                                    @input="onEmailInput"
-                                    @blur="onEmailBlur"
-                                    class="w-full pl-12 pr-4 py-4 bg-slate-50 border-2 rounded-2xl text-slate-700 text-sm font-bold focus:ring-0 outline-none transition-all"
-                                    :class="emailError ? 'border-rose-300 bg-rose-50/20 text-rose-900 focus:border-rose-500 focus:bg-white' : 'border-slate-100 focus:border-primary-400 focus:bg-white'"
-                                    placeholder="nombre@colegio.com"
-                                />
-                                <i
-                                    class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 transition-colors"
-                                    :class="emailError ? 'text-rose-400' : 'text-slate-300 group-focus-within:text-primary-500'"
-                                ></i>
+                    <!-- Right Side: Login Form -->
+                    <div class="md:w-1/2 p-8 lg:p-12 bg-[var(--ui-bg-surface)]">
+                        <div class="mb-7">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-1.5 h-6 rounded-full bg-[#003399] dark:bg-[#3B76F6]"></span>
+                                <h2 class="text-xl font-extrabold text-main">Bienvenido</h2>
                             </div>
-                            <p v-if="emailError" class="mt-1 text-xs font-bold text-rose-500 flex items-center gap-1.5 ml-1 animate-fade-in-up">
-                                <i class="fas fa-exclamation-circle text-[11px] shrink-0"></i>
-                                <span>{{ emailError }}</span>
-                            </p>
+                            <p class="text-muted font-bold text-[11px] mt-1.5 uppercase tracking-widest">Ingresa tus credenciales</p>
                         </div>
 
-                        <!-- Password -->
-                        <div class="space-y-2">
-                            <label for="password" class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Contraseña</label>
-                            <div class="relative group">
-                                <input
-                                    id="password"
-                                    v-model="form.password"
-                                    type="password"
-                                    autocomplete="current-password"
-                                    @input="onPasswordInput"
-                                    @blur="onPasswordBlur"
-                                    class="w-full pl-12 pr-4 py-4 bg-slate-50 border-2 rounded-2xl text-slate-700 text-sm font-bold focus:ring-0 outline-none transition-all"
-                                    :class="passwordError ? 'border-rose-300 bg-rose-50/20 text-rose-900 focus:border-rose-500 focus:bg-white' : 'border-slate-100 focus:border-primary-400 focus:bg-white'"
-                                    placeholder="••••••••"
-                                />
-                                <i
-                                    class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 transition-colors"
-                                    :class="passwordError ? 'text-rose-400' : 'text-slate-300 group-focus-within:text-primary-500'"
-                                ></i>
+                        <!-- Banner de Alerta de Credenciales Incorrectas -->
+                        <div v-if="authError" class="mb-5 p-3.5 rounded-2xl bg-[var(--status-danger-soft)] border border-[#DC3545]/25 text-[var(--status-danger)] text-xs font-bold flex items-center gap-3 animate-fade-in-up">
+                            <div class="w-8 h-8 rounded-xl bg-[#DC3545] text-white flex items-center justify-center shrink-0">
+                                <i class="fas fa-exclamation-triangle text-xs"></i>
                             </div>
-                            <p v-if="passwordError" class="mt-1 text-xs font-bold text-rose-500 flex items-center gap-1.5 ml-1 animate-fade-in-up">
-                                <i class="fas fa-exclamation-circle text-[11px] shrink-0"></i>
-                                <span>{{ passwordError }}</span>
-                            </p>
+                            <span class="leading-tight">{{ authError }}</span>
                         </div>
 
-                        <!-- Remember & Forgot -->
-                        <div class="flex items-center justify-between px-1">
-                            <label class="flex items-center gap-3 cursor-pointer group">
-                                <div class="relative">
+                        <form novalidate @submit.prevent="submit" class="space-y-5">
+                            <!-- Email -->
+                            <div class="space-y-1.5">
+                                <label for="email" class="text-[11px] font-bold text-muted uppercase tracking-wider ml-1">Correo Electrónico</label>
+                                <div class="relative group">
                                     <input
-                                        v-model="form.remember"
-                                        type="checkbox"
-                                        class="peer sr-only"
+                                        id="email"
+                                        v-model="form.email"
+                                        type="email"
+                                        autofocus
+                                        autocomplete="email"
+                                        @input="onEmailInput"
+                                        @blur="onEmailBlur"
+                                        class="w-full pl-11 pr-4 py-3.5 bg-[var(--ui-bg-subtle)] border rounded-xl text-main text-sm font-semibold focus:ring-0 outline-none transition-all placeholder:text-muted/60"
+                                        :class="emailError ? 'border-[#DC3545] focus:border-[#DC3545]' : 'border-[var(--ui-border)] focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)]'"
+                                        placeholder="nombre@colegio.com"
                                     />
-                                    <div class="w-5 h-5 bg-slate-100 border-2 border-slate-100 rounded-lg peer-checked:bg-primary-500 peer-checked:border-primary-500 transition-all"></div>
-                                    <i class="fas fa-check absolute inset-0 text-[10px] text-white flex items-center justify-center opacity-0 peer-checked:opacity-100 transition-opacity"></i>
+                                    <i
+                                        class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 transition-colors"
+                                        :class="emailError ? 'text-[#DC3545]' : 'text-muted group-focus-within:text-inst'"
+                                    ></i>
                                 </div>
-                                <span class="text-xs font-bold text-slate-500 group-hover:text-slate-700 transition-colors">Recordarme</span>
-                            </label>
-                            <a v-if="$page.props.security_questions_enabled" href="/password/recover" class="text-xs font-black text-primary-500 hover:text-primary-600 transition-colors uppercase tracking-wider">¿Olvidaste tu clave?</a>
-                        </div>
+                                <p v-if="emailError" class="mt-1 text-xs font-bold text-[var(--status-danger)] flex items-center gap-1.5 ml-1">
+                                    <i class="fas fa-exclamation-circle text-[11px] shrink-0"></i>
+                                    <span>{{ emailError }}</span>
+                                </p>
+                            </div>
 
-                        <!-- Submit -->
-                        <button
-                            type="submit"
-                            :disabled="form.processing"
-                            class="w-full py-4.5 px-6 rounded-2xl text-[11px] font-black uppercase tracking-widest text-white bg-primary-600 hover:bg-primary-500 shadow-xl shadow-primary-600/20 hover:-translate-y-0.5 transition-all duration-300 disabled:opacity-50 mt-4 flex items-center justify-center gap-3"
-                        >
-                            <template v-if="!form.processing">
-                                <span>Ingresar al Sistema</span>
-                                <i class="fas fa-arrow-right"></i>
-                            </template>
-                            <template v-else>
-                                <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                </svg>
-                                <span>Verificando...</span>
-                            </template>
-                        </button>
-                    </form>
+                            <!-- Password -->
+                            <div class="space-y-1.5">
+                                <label for="password" class="text-[11px] font-bold text-muted uppercase tracking-wider ml-1">Contraseña</label>
+                                <div class="relative group">
+                                    <input
+                                        id="password"
+                                        v-model="form.password"
+                                        type="password"
+                                        autocomplete="current-password"
+                                        @input="onPasswordInput"
+                                        @blur="onPasswordBlur"
+                                        class="w-full pl-11 pr-4 py-3.5 bg-[var(--ui-bg-subtle)] border rounded-xl text-main text-sm font-semibold focus:ring-0 outline-none transition-all placeholder:text-muted/60"
+                                        :class="passwordError ? 'border-[#DC3545] focus:border-[#DC3545]' : 'border-[var(--ui-border)] focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)]'"
+                                        placeholder="••••••••"
+                                    />
+                                    <i
+                                        class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 transition-colors"
+                                        :class="passwordError ? 'text-[#DC3545]' : 'text-muted group-focus-within:text-inst'"
+                                    ></i>
+                                </div>
+                                <p v-if="passwordError" class="mt-1 text-xs font-bold text-[var(--status-danger)] flex items-center gap-1.5 ml-1">
+                                    <i class="fas fa-exclamation-circle text-[11px] shrink-0"></i>
+                                    <span>{{ passwordError }}</span>
+                                </p>
+                            </div>
+
+                            <!-- Remember & Forgot -->
+                            <div class="flex items-center justify-between px-1">
+                                <label class="flex items-center gap-2.5 cursor-pointer group">
+                                    <div class="relative">
+                                        <input
+                                            v-model="form.remember"
+                                            type="checkbox"
+                                            class="peer sr-only"
+                                        />
+                                        <div class="w-5 h-5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-md peer-checked:bg-[#003399] dark:peer-checked:bg-[#2563EB] peer-checked:border-transparent transition-all"></div>
+                                        <i class="fas fa-check absolute inset-0 text-[10px] text-white flex items-center justify-center opacity-0 peer-checked:opacity-100 transition-opacity"></i>
+                                    </div>
+                                    <span class="text-xs font-semibold text-muted group-hover:text-main transition-colors">Recordarme</span>
+                                </label>
+                                <a v-if="$page.props.security_questions_enabled" href="/password/recover" class="text-xs font-bold text-inst hover:underline uppercase tracking-wider">¿Olvidaste tu clave?</a>
+                            </div>
+
+                            <!-- Submit -->
+                            <button
+                                type="submit"
+                                :disabled="form.processing"
+                                class="w-full py-3.5 px-6 rounded-xl text-xs font-bold uppercase tracking-wider btn-inst disabled:opacity-50 mt-2 flex items-center justify-center gap-2.5 cursor-pointer"
+                            >
+                                <template v-if="!form.processing">
+                                    <span>Ingresar al Sistema</span>
+                                    <i class="fas fa-arrow-right"></i>
+                                </template>
+                                <template v-else>
+                                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                    </svg>
+                                    <span>Verificando...</span>
+                                </template>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
 
             <!-- Footer -->
-            <div class="text-center mt-10">
-                <p class="text-slate-400 font-bold text-[10px] uppercase tracking-[0.2em]">
-                    SGA © 2026 — Plataforma Educativa de Alto Rendimiento
+            <div class="text-center mt-8">
+                <p class="text-muted font-bold text-[10px] uppercase tracking-[0.2em]">
+                    SGA © 2026 — Sistema de Gestión Académica
                 </p>
             </div>
         </div>

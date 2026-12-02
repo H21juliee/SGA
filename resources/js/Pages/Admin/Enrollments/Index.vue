@@ -166,24 +166,13 @@ function destroy(id) {
 </script>
 
 <template>
-    <AppLayout title="Matriculación y Secciones">
+    <AppLayout
+        title="Matriculación y Secciones"
+        subtitle="Asigna y gestiona la matrícula de estudiantes por sección académica"
+    >
         <div class="space-y-6 max-w-7xl mx-auto pb-10">
-            <!-- Header Section -->
-            <div class="flex flex-col lg:flex-row gap-6 items-center justify-between animate-fade-in-up">
-                <div>
-                    <div class="flex items-center gap-3">
-                        <h2 class="text-3xl font-extrabold text-slate-800">
-                            Matriculación y <span class="gradient-text">Secciones</span>
-                        </h2>
-                    </div>
-                    <div class="flex items-center gap-2 mt-2">
-                        <span class="text-slate-400 font-bold text-sm">Asigna y gestiona la matrícula de estudiantes por sección académica.</span>
-                        <span class="px-3 py-1 bg-primary-50 text-primary-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-primary-100 shadow-sm ml-2 hidden sm:block">
-                            {{ activeYear ? activeYear.name : 'Sin Año Activo' }}
-                        </span>
-                    </div>
-                </div>
-                
+            <!-- Action & Filter Row -->
+            <div class="flex flex-col lg:flex-row gap-4 items-center justify-end">
                 <div v-if="activeYear" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
                     <Link
                         v-if="$can('students.create')"

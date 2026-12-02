@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Doughnut } from 'vue-chartjs'
+import { useTheme } from '@/Composables/useTheme'
 import {
     Chart as ChartJS,
     ArcElement,
@@ -9,6 +10,9 @@ import {
 } from 'chart.js'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
+
+const { theme } = useTheme()
+const isDark = computed(() => theme.value === 'dark')
 
 const props = defineProps({
     labels: {
@@ -21,7 +25,7 @@ const props = defineProps({
     },
     colors: {
         type: Array,
-        default: () => ['#10b981', '#ef4444', '#f59e0b', '#336b87'],
+        default: () => ['#28A745', '#DC3545', '#FFC107', '#003399'],
     },
     cutout: {
         type: String,
@@ -35,7 +39,7 @@ const chartData = computed(() => ({
         {
             backgroundColor: props.colors,
             borderWidth: 2,
-            borderColor: '#ffffff',
+            borderColor: isDark.value ? '#26292E' : '#FFFFFF',
             hoverOffset: 6,
             data: props.data,
         },
@@ -56,7 +60,7 @@ const chartOptions = computed(() => ({
                     weight: 600,
                     size: 11,
                 },
-                color: '#64748b',
+                color: isDark.value ? '#9AA0A6' : '#6C757D',
             },
         },
         tooltip: {

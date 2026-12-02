@@ -226,24 +226,12 @@ const hasFilters = computed(() => sectionId.value && subjectId.value && lapseId.
 </script>
 
 <template>
-    <AppLayout title="Ajuste de Consejo">
+    <AppLayout
+        title="Ajuste de Consejo"
+        subtitle="Aplica puntos de ajuste del consejo docente a las notas definitivas"
+    >
         <div class="space-y-6 max-w-7xl mx-auto pb-10">
-            <!-- Header -->
-            <div class="animate-fade-in-up">
-                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 relative z-10 mb-6">
-                    <div>
-                        <div class="flex items-center gap-4">
-                            <h1 class="text-3xl font-extrabold text-slate-800">
-                                Ajuste de <span class="gradient-text">Consejo</span>
-                            </h1>
-                            <span v-if="activeYear" class="px-3 py-1 bg-primary-50 text-primary-600 rounded-lg text-xs font-black uppercase tracking-widest border border-primary-100 shadow-sm">
-                                {{ activeYear.name }}
-                            </span>
-                        </div>
-                        <p class="text-slate-500 font-bold mt-2">Aplica puntos de ajuste del consejo docente a las notas definitivas.</p>
-                    </div>
-                </div>
-
+            <div>
                 <!-- Filtros -->
                 <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-xl relative overflow-hidden flex flex-wrap items-end gap-4" style="animation-delay: 50ms">
                     <div class="absolute top-0 right-0 p-6 opacity-5 pointer-events-none hidden sm:block">

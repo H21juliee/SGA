@@ -443,18 +443,14 @@ function transferSuperAdmin(user) {
 </script>
 
 <template>
-    <AppLayout title="Usuarios y Docentes">
-        <div class="space-y-8 max-w-7xl mx-auto pb-10">
-            <!-- Header Section -->
-            <div class="flex flex-col lg:flex-row gap-6 items-center justify-between animate-fade-in-up">
-                <div>
-                    <h2 class="text-3xl font-extrabold text-slate-800">
-                        Registro de <span class="gradient-text">Personal</span>
-                    </h2>
-                    <p class="text-slate-400 font-medium mt-1">Administra accesos y roles del sistema (Docentes, Administrativos)</p>
-                </div>
-
-                <button v-if="$can('users.manage')" @click="openCreateModal" class="flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary-600/20 hover:bg-primary-500 hover:-translate-y-0.5 transition-all w-full lg:w-auto cursor-pointer">
+    <AppLayout
+        title="Registro de Personal"
+        subtitle="Administra accesos y roles del sistema (Docentes, Administrativos)"
+    >
+        <div class="space-y-6 max-w-7xl mx-auto pb-10">
+            <!-- Action Row -->
+            <div v-if="$can('users.manage')" class="flex justify-end">
+                <button @click="openCreateModal" class="flex items-center justify-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl w-full sm:w-auto cursor-pointer">
                     <i class="fas fa-plus"></i>
                     <span>Nuevo Registro</span>
                 </button>

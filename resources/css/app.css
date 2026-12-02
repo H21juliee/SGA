@@ -1,4 +1,12 @@
 @import 'tailwindcss';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/inter/800.css';
+@import '@fortawesome/fontawesome-free/css/all.min.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -6,22 +14,109 @@
 @source '../**/*.js';
 @source '../**/*.vue';
 
+/* ==========================================================================
+   Design Tokens — Sistema Institucional SGA (Claro / Oscuro)
+   ========================================================================== */
+:root {
+    /* 1. Superficies y bordes (Modo Claro) */
+    --ui-bg-main: #F8F9FA;
+    --ui-bg-surface: #FFFFFF;
+    --ui-bg-subtle: #F8F9FA;
+    --ui-border: #E9ECEF;
+    --ui-border-subtle: #F1F3F5;
+
+    /* 2. Identidad Institucional */
+    --inst-primary: #003399;
+    --inst-primary-light: #0044CC;
+    --inst-text-bright: #003399;
+    --inst-primary-soft: rgba(0, 51, 153, 0.08);
+    --inst-primary-shadow: rgba(0, 51, 153, 0.22);
+
+    /* Acentos institucionales */
+    --inst-yellow: #FCD116;
+    --inst-red: #CE1126;
+
+    /* 3. Estados del sistema */
+    --status-success: #28A745;
+    --status-success-text: #28A745;
+    --status-success-soft: rgba(40, 167, 69, 0.10);
+    --status-warning: #FFC107;
+    --status-warning-text: #997404;
+    --status-warning-soft: rgba(255, 193, 7, 0.14);
+    --status-danger: #DC3545;
+    --status-danger-soft: rgba(220, 53, 69, 0.10);
+
+    /* 4. Tipografía */
+    --text-primary: #212529;
+    --text-secondary: #6C757D;
+
+    /* 5. Sombras y Dock Móvil */
+    --card-shadow: 0 1px 2px rgba(33, 37, 41, 0.03), 0 6px 18px -6px rgba(33, 37, 41, 0.04);
+    --card-kpi-hover-shadow: 0 10px 24px -8px rgba(0, 51, 153, 0.10);
+    --mobile-dock-bg: #FFFFFF;
+    --mobile-dock-border: #DEE2E6;
+    --mobile-dock-shadow: 0 -8px 28px -6px rgba(0, 51, 153, 0.12), 0 -2px 10px -4px rgba(33, 37, 41, 0.06);
+    --mobile-tab-active-bg: rgba(0, 51, 153, 0.09);
+    --nav-active-color: #003399;
+    --nav-active-bar: #003399;
+}
+
+html.dark {
+    /* 1. Superficies y bordes (Modo Oscuro — Escala de grises neutra) */
+    --ui-bg-main: #1E2024;
+    --ui-bg-surface: #26292E;
+    --ui-bg-subtle: #2F3339;
+    --ui-border: #3C4149;
+    --ui-border-subtle: #32363E;
+
+    /* 2. Identidad Institucional adaptada a fondo oscuro */
+    --inst-primary: #003399;
+    --inst-primary-light: #2563EB;
+    --inst-text-bright: #7BA8FF;
+    --inst-primary-soft: rgba(123, 168, 255, 0.14);
+    --inst-primary-shadow: rgba(0, 0, 0, 0.35);
+
+    /* 3. Estados del sistema */
+    --status-success: #28A745;
+    --status-success-text: #4ADE80;
+    --status-success-soft: rgba(40, 167, 69, 0.16);
+    --status-warning: #FFC107;
+    --status-warning-text: #FFD43B;
+    --status-warning-soft: rgba(255, 193, 7, 0.16);
+    --status-danger: #F87171;
+    --status-danger-soft: rgba(220, 53, 69, 0.16);
+
+    /* 4. Tipografía */
+    --text-primary: #E8EAED;
+    --text-secondary: #9AA0A6;
+
+    /* 5. Sombras y Dock Móvil */
+    --card-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.35);
+    --card-kpi-hover-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
+    --mobile-dock-bg: #17191C;
+    --mobile-dock-border: #3C4149;
+    --mobile-dock-shadow: 0 -10px 30px -6px rgba(0, 0, 0, 0.65);
+    --mobile-tab-active-bg: rgba(123, 168, 255, 0.14);
+    --nav-active-color: #93B8FF;
+    --nav-active-bar: #3B76F6;
+}
+
 @theme {
     --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-    /* Primary Colors (Slate Teal / Azul Pizarra based on #336b87) */
-    --color-primary-50: #f0f6f9;
-    --color-primary-100: #dcebf2;
-    --color-primary-200: #bdd7e3;
-    --color-primary-300: #90bcce;
-    --color-primary-400: #5d9bb4;
-    --color-primary-500: #336b87;
-    --color-primary-600: #2c5770;
-    --color-primary-700: #26465c;
-    --color-primary-800: #223b4e;
-    --color-primary-900: #1f3242;
+    /* Primary Colors (Azul Institucional basado en #003399) */
+    --color-primary-50: #eef3ff;
+    --color-primary-100: #d9e4ff;
+    --color-primary-200: #b3c9ff;
+    --color-primary-300: #7ba8ff;
+    --color-primary-400: #3b76f6;
+    --color-primary-500: #0044cc;
+    --color-primary-600: #003399;
+    --color-primary-700: #00297a;
+    --color-primary-800: #001f5c;
+    --color-primary-900: #00143d;
 
-    /* Accent Colors (Amber / Ámbar based on #f59e0b) */
+    /* Accent Colors (Amber / Ámbar) */
     --color-accent-50: #fffbeb;
     --color-accent-100: #fef3c7;
     --color-accent-200: #fde68a;
@@ -30,8 +125,8 @@
     --color-accent-500: #f59e0b;
 
     /* Animations */
-    --animate-fade-in-up: fadeInUp 0.6s ease forwards;
-    --animate-slide-in: slideIn 0.3s ease forwards;
+    --animate-fade-in-up: fadeInUp 0.45s ease forwards;
+    --animate-slide-in: slideIn 0.25s ease forwards;
     --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     --animate-bounce-slow: bounce 2s infinite;
     --animate-gradient-shift: gradientShift 3s ease infinite;
@@ -39,7 +134,7 @@
     @keyframes fadeInUp {
         from {
             opacity: 0;
-            transform: translateY(20px);
+            transform: translateY(12px);
         }
 
         to {
@@ -73,57 +168,262 @@
     }
 }
 
+body {
+    font-family: var(--font-sans);
+    background-color: var(--ui-bg-main);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   Utilidades del Diseño Institucional
+   ========================================================================== */
+@utility text-main {
+    color: var(--text-primary);
+}
+
+@utility text-muted {
+    color: var(--text-secondary);
+}
+
+@utility text-inst {
+    color: var(--inst-text-bright);
+}
+
+@utility btn-inst {
+    background: linear-gradient(135deg, var(--inst-primary) 0%, var(--inst-primary-light) 100%);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px -3px var(--inst-primary-shadow);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 18px -4px var(--inst-primary-shadow);
+    }
+}
+
+@utility card-modern {
+    background-color: var(--ui-bg-surface);
+    border: 1px solid var(--ui-border);
+    box-shadow: var(--card-shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+@utility card-kpi {
+    border-top: 3px solid var(--inst-primary-light);
+
+    &:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--card-kpi-hover-shadow);
+    }
+}
+
+@utility card-kpi-success {
+    border-top: 3px solid var(--status-success);
+}
+
+@utility card-kpi-warning {
+    border-top: 3px solid var(--status-warning);
+}
+
+@utility nav-active {
+    background: var(--inst-primary-soft);
+    color: var(--nav-active-color);
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 0 var(--nav-active-bar);
+    border-radius: 0.65rem;
+}
+
+@utility nav-item {
+    color: var(--text-secondary);
+    transition: all 0.15s ease;
+
+    &:hover {
+        background-color: var(--ui-bg-subtle);
+        color: var(--inst-text-bright);
+    }
+}
+
+@utility kpi-icon-primary {
+    background-color: var(--inst-primary-soft);
+    color: var(--inst-text-bright);
+    box-shadow: inset 0 0 0 1px rgba(0, 51, 153, 0.08);
+}
+
+@utility kpi-icon-success {
+    background-color: var(--status-success-soft);
+    color: var(--status-success-text);
+    box-shadow: inset 0 0 0 1px rgba(40, 167, 69, 0.14);
+}
+
+@utility kpi-icon-warning {
+    background-color: var(--status-warning-soft);
+    color: var(--status-warning-text);
+    box-shadow: inset 0 0 0 1px rgba(255, 193, 7, 0.20);
+}
+
+@utility tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+@utility mobile-dock-nav {
+    background-color: var(--mobile-dock-bg);
+    border-top: 1px solid var(--mobile-dock-border);
+    box-shadow: var(--mobile-dock-shadow);
+}
+
+@utility mobile-tab {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 0.85rem;
+}
+
+@utility mobile-tab-active {
+    background-color: var(--mobile-tab-active-bg);
+    color: var(--inst-text-bright);
+}
+
+/* Cintillo tricolor institucional con 8 estrellas */
+.tricolor-ribbon {
+    display: flex;
+    height: 4px;
+    width: 100%;
+    overflow: hidden;
+}
+
+.tricolor-ribbon > span:nth-child(1) {
+    background-color: var(--inst-yellow);
+    flex: 1;
+}
+
+.tricolor-ribbon > span:nth-child(2) {
+    background-color: var(--inst-primary);
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    padding: 0 8%;
+}
+
+.tricolor-ribbon .tricolor-star {
+    width: 6px;
+    height: 2px;
+    border-radius: 9999px;
+    background-color: #FFFFFF;
+    flex-shrink: 0;
+}
+
+.tricolor-ribbon > span:nth-child(3) {
+    background-color: var(--inst-red);
+    flex: 1;
+}
+
+/* ==========================================================================
+   Compatibilidad temporal con clases heredadas durante la migración
+   ========================================================================== */
 @utility glass-card {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background-color: var(--ui-bg-surface);
+    border: 1px solid var(--ui-border);
+    box-shadow: var(--card-shadow);
 }
 
 @utility glass-sidebar {
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(20px);
+    background-color: var(--ui-bg-surface);
+    border-right: 1px solid var(--ui-border);
 }
 
 @utility bg-mesh {
-    background-color: #F5F5F4;
+    background-color: var(--ui-bg-main);
 }
 
 @utility gradient-text {
-    color: #336b87;
-    font-weight: 900;
+    color: var(--inst-text-bright);
+    font-weight: 800;
 }
 
 @utility nav-link-active {
-    background: #336b87;
-    color: white;
-    box-shadow: 0 10px 15px -3px rgba(51, 107, 135, 0.4);
+    background: var(--inst-primary-soft);
+    color: var(--nav-active-color);
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 0 var(--nav-active-bar);
 }
 
 @utility action-btn-hover {
     &:hover {
-        border-color: #336b87;
-        background: rgba(51, 107, 135, 0.04);
-        transform: translateY(-3px);
-        box-shadow: 0 10px 15px -3px rgba(51, 107, 135, 0.1);
+        border-color: var(--inst-primary-light);
+        background: var(--inst-primary-soft);
+        transform: translateY(-2px);
     }
 }
 
 @utility stat-icon-primary {
-    background: rgba(51, 107, 135, 0.15); /* Main brand color */
-    color: #336b87;
+    background: var(--inst-primary-soft);
+    color: var(--inst-text-bright);
 }
 
 @utility stat-icon-success {
-    background: rgba(15, 118, 110, 0.15); /* Teal-700 */
-    color: #0f766e;
+    background: var(--status-success-soft);
+    color: var(--status-success-text);
 }
 
 @utility stat-icon-warning {
-    background: rgba(217, 119, 6, 0.15); /* Amber-600 */
-    color: #d97706;
+    background: var(--status-warning-soft);
+    color: var(--status-warning-text);
 }
 
 @utility stat-icon-info {
-    background: rgba(2, 132, 199, 0.15); /* Sky-600 */
+    background: rgba(2, 132, 199, 0.14);
     color: #0284c7;
+}
+
+/* ==========================================================================
+   Compatibilidad automática en Modo Oscuro para vistas Admin / Import
+   ========================================================================== */
+html.dark main .bg-white,
+html.dark main .bg-white\/95,
+html.dark main .bg-white\/80,
+html.dark main .bg-white\/70,
+html.dark main .bg-white\/60,
+html.dark main .bg-white\/50 {
+    background-color: var(--ui-bg-surface);
+}
+
+html.dark main .bg-slate-50,
+html.dark main .bg-slate-50\/80,
+html.dark main .bg-slate-100 {
+    background-color: var(--ui-bg-subtle);
+}
+
+html.dark main .text-slate-900,
+html.dark main .text-slate-800,
+html.dark main .text-slate-700 {
+    color: var(--text-primary);
+}
+
+html.dark main .text-slate-600,
+html.dark main .text-slate-500,
+html.dark main .text-slate-400 {
+    color: var(--text-secondary);
+}
+
+html.dark main .border-slate-100,
+html.dark main .border-slate-200,
+html.dark main .border-white\/60,
+html.dark main .border-white\/70 {
+    border-color: var(--ui-border);
+}
+
+html.dark main .divide-slate-100 > :not(:last-child),
+html.dark main .divide-slate-50 > :not(:last-child) {
+    border-color: var(--ui-border-subtle);
+}
+
+html.dark main .text-primary-700,
+html.dark main .text-primary-600,
+html.dark main .text-primary-500 {
+    color: var(--inst-text-bright);
+}
+
+html.dark main .bg-primary-50,
+html.dark main .bg-primary-100 {
+    background-color: var(--inst-primary-soft);
 }

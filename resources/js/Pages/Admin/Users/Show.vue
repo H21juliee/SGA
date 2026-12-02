@@ -31,21 +31,22 @@ const groupedLoads = computed(() => {
 </script>
 
 <template>
-    <AppLayout :title="`Perfil de ${user.name}`">
-        <div class="space-y-8 max-w-7xl mx-auto">
+    <AppLayout
+        :title="`Perfil de ${user.name}`"
+        subtitle="Información de cuenta y carga asignada"
+    >
+        <div class="space-y-6 max-w-7xl mx-auto">
             
-            <!-- Header Section -->
-            <div class="flex items-center justify-between animate-fade-in-up">
-                <div class="flex items-center gap-4">
-                    <Link href="/admin/users" class="w-10 h-10 rounded-xl bg-white text-slate-400 hover:text-primary-600 shadow-sm flex items-center justify-center transition-all hover:-translate-x-1">
-                        <i class="fas fa-arrow-left"></i>
-                    </Link>
-                    <div>
-                        <h2 class="text-3xl font-extrabold text-slate-800">
-                            Perfil de <span class="gradient-text">Usuario</span>
-                        </h2>
-                    </div>
-                </div>
+            <!-- Volver / Breadcrumb -->
+            <div class="flex items-center gap-3">
+                <Link href="/admin/users" class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted font-bold text-xs uppercase tracking-wider hover:text-inst transition-all flex items-center gap-2 group">
+                    <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i> Volver
+                </Link>
+                <nav class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                    <Link href="/admin/users" class="hover:text-inst transition-colors">Personal</Link>
+                    <i class="fas fa-chevron-right text-[8px]"></i>
+                    <span class="text-main">Perfil</span>
+                </nav>
             </div>
 
             <!-- Profile Card -->

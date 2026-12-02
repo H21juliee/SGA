@@ -180,68 +180,65 @@ function toggleNote(rowId) {
 </script>
 
 <template>
-    <AppLayout :title="`Asistencia — ${subject.name} (${section.name})`">
+    <AppLayout
+        :title="`Asistencia — ${subject.name}`"
+        :subtitle="`${section.grade_level?.name} · Sección ${section.name}`"
+    >
         <div class="space-y-6 max-w-7xl mx-auto pb-10">
             <!-- Header & Breadcrumbs -->
-            <div class="animate-fade-in-up">
+            <div>
                 <div class="flex items-center gap-4 mb-4">
-                    <Link href="/attendance" class="px-4 py-2 rounded-xl bg-white border-2 border-slate-100 text-slate-500 font-bold text-xs uppercase tracking-wider hover:bg-slate-50 hover:text-emerald-600 hover:border-emerald-200 transition-all shadow-sm flex items-center gap-2 group">
+                    <Link href="/attendance" class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted font-bold text-xs uppercase tracking-wider hover:text-inst hover:border-[#003399]/30 dark:hover:border-[#7BA8FF]/40 transition-all flex items-center gap-2 group">
                         <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i> Volver
                     </Link>
 
-                    <nav class="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-slate-400 hidden sm:flex">
-                        <Link href="/attendance" class="hover:text-emerald-600 transition-colors">Asistencia</Link>
+                    <nav class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-muted hidden sm:flex">
+                        <Link href="/attendance" class="hover:text-inst transition-colors">Asistencia</Link>
                         <i class="fas fa-chevron-right text-[8px]"></i>
-                        <span class="text-slate-600">{{ section.grade_level?.name }} — {{ section.name }}</span>
+                        <span class="text-main">{{ section.grade_level?.name }} — {{ section.name }}</span>
                     </nav>
                 </div>
 
-                <div class="glass-card rounded-3xl p-5 sm:p-8 shadow-xl relative overflow-hidden">
-                    <div class="absolute top-0 right-0 p-8 opacity-5 pointer-events-none hidden sm:block">
-                        <i class="fas fa-calendar-check text-8xl text-emerald-600"></i>
-                    </div>
-
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+                <div class="card-modern rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
                         <div>
-                            <div class="flex flex-wrap items-center gap-3 mb-2">
-                                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800">{{ subject.name }}</h1>
-                                <span v-if="lapse" class="px-2.5 py-1 bg-primary-50 text-primary-600 text-[10px] font-black rounded-lg uppercase tracking-wider border border-primary-100">
+                            <div class="flex flex-wrap items-center gap-2.5 mb-1.5">
+                                <h1 class="text-xl sm:text-2xl font-extrabold text-main">{{ subject.name }}</h1>
+                                <span v-if="lapse" class="px-2.5 py-0.5 bg-[var(--inst-primary-soft)] text-inst text-[10px] font-bold rounded-lg uppercase tracking-wider">
                                     {{ lapse.name }}
                                 </span>
-                                <span v-else class="px-2.5 py-1 bg-red-50 text-red-600 text-[10px] font-black rounded-lg uppercase tracking-wider border border-red-100">
+                                <span v-else class="px-2.5 py-0.5 bg-[var(--status-danger-soft)] text-[var(--status-danger)] text-[10px] font-bold rounded-lg uppercase tracking-wider">
                                     Sin Lapso Abierto
                                 </span>
                             </div>
-                            <p class="text-slate-500 font-bold uppercase tracking-widest text-xs">
+                            <p class="text-muted font-semibold uppercase tracking-wider text-xs">
                                 {{ section.grade_level?.name }} — Sección {{ section.name }}
                             </p>
                         </div>
                         
-                        <div class="flex flex-col sm:flex-row items-start sm:items-end gap-4 w-full lg:w-auto">
-                            <div class="flex flex-col gap-2 w-full sm:w-[200px]">
-                                <label class="text-[10px] sm:text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Fecha de Asistencia</label>
+                        <div class="flex flex-col sm:flex-row items-start sm:items-end gap-3 w-full lg:w-auto">
+                            <div class="flex flex-col gap-1 w-full sm:w-[190px]">
+                                <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Fecha de Asistencia</label>
                                 <div class="relative">
                                     <input 
                                         type="date" 
                                         v-model="currentDate" 
                                         :max="today"
                                         @change="updateDate"
-                                        class="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:border-emerald-400 focus:ring-0 outline-none transition-all cursor-pointer shadow-sm"
+                                        class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-bold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all cursor-pointer"
                                     >
-                                    <i class="fas fa-calendar-day absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
                                 </div>
                             </div>
 
                             <button v-if="!isLocked && $can('attendance.manage')" 
                                 @click="finalizeAttendance"
-                                class="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-3.5 bg-emerald-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-500 hover:-translate-y-0.5 transition-all group"
+                                class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[#28A745] text-white text-xs font-bold uppercase tracking-wider rounded-xl hover:opacity-90 transition-all cursor-pointer"
                             >
-                                <i class="fas fa-lock-open group-hover:hidden"></i>
-                                <i class="fas fa-lock hidden group-hover:inline"></i>
+                                <i class="fas fa-lock-open"></i>
                                 Finalizar Pase
                             </button>
-                            <div v-else class="w-full sm:w-auto flex items-center justify-center gap-3 px-6 py-3.5 bg-slate-100 text-slate-400 text-[11px] font-black uppercase tracking-widest rounded-2xl border border-slate-200 cursor-not-allowed">
-                                <i class="fas fa-lock text-amber-500"></i>
+                            <div v-else class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[var(--ui-bg-subtle)] text-muted text-xs font-bold uppercase tracking-wider rounded-xl border border-[var(--ui-border)] cursor-not-allowed">
+                                <i class="fas fa-lock text-[var(--status-warning-text)]"></i>
                                 {{ !lapse ? 'Bloqueado (Sin Lapso)' : 'Sesión Finalizada' }}
                             </div>
                         </div>
@@ -250,51 +247,51 @@ function toggleNote(rowId) {
             </div>
 
             <!-- Stats & Tools -->
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in-up" style="animation-delay: 100ms">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
                 <!-- Estadísticas -->
-                <div class="flex flex-wrap items-center gap-2 sm:gap-4 w-full sm:w-auto bg-white p-2 px-4 rounded-2xl border-2 border-slate-100 shadow-sm">
-                    <div class="text-[10px] font-black uppercase tracking-widest text-slate-400 pr-2 border-r-2 border-slate-100">
+                <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto bg-[var(--ui-bg-surface)] p-2.5 px-4 rounded-xl border border-[var(--ui-border)]">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-muted pr-2 border-r border-[var(--ui-border)]">
                         Resumen
                     </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-600">
-                        <div class="w-2 h-2 rounded-full bg-emerald-500"></div> {{ stats.present }}
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-[var(--status-success-text)] tabular-nums">
+                        <div class="w-2 h-2 rounded-full bg-[#28A745]"></div> {{ stats.present }}
                     </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-red-500">
-                        <div class="w-2 h-2 rounded-full bg-red-500"></div> {{ stats.absent }}
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-[var(--status-danger)] tabular-nums">
+                        <div class="w-2 h-2 rounded-full bg-[#DC3545]"></div> {{ stats.absent }}
                     </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-amber-500">
-                        <div class="w-2 h-2 rounded-full bg-amber-500"></div> {{ stats.late }}
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-[var(--status-warning-text)] tabular-nums">
+                        <div class="w-2 h-2 rounded-full bg-[#FFC107]"></div> {{ stats.late }}
                     </div>
-                    <div class="flex items-center gap-1.5 text-xs font-bold text-sky-500">
-                        <div class="w-2 h-2 rounded-full bg-sky-500"></div> {{ stats.excused }}
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-inst tabular-nums">
+                        <div class="w-2 h-2 rounded-full bg-[#0044CC] dark:bg-[#7BA8FF]"></div> {{ stats.excused }}
                     </div>
                 </div>
 
                 <!-- Buscador, Filtro y Acciones -->
-                <div class="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
+                <div class="flex flex-col md:flex-row items-center gap-2.5 w-full md:w-auto">
                     <div class="flex items-center gap-2 w-full md:w-auto">
                         <div class="relative flex-1 md:w-56">
-                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm"></i>
                             <input 
                                 v-model="searchQuery" 
                                 type="text" 
                                 placeholder="Buscar por nombre o cédula..." 
-                                class="w-full bg-white border-2 border-slate-100 rounded-xl pl-9 pr-4 py-2 text-sm text-slate-700 placeholder:text-slate-400 focus:border-emerald-400 focus:ring-0 outline-none transition-all shadow-sm"
+                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl pl-9 pr-4 py-2 text-sm text-main placeholder:text-muted focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all"
                             >
                         </div>
                         
                         <div class="relative w-36 shrink-0">
-                            <select v-model="sortCol" class="w-full bg-white border-2 border-slate-100 rounded-xl px-3 py-2 text-slate-700 text-xs font-bold focus:border-emerald-400 focus:ring-0 outline-none transition-all appearance-none shadow-sm cursor-pointer">
+                            <select v-model="sortCol" class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer">
                                 <option value="student_name">Por Apellido</option>
                                 <option value="cedula">Por Cédula</option>
                             </select>
-                            <i class="fas fa-sort absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                            <i class="fas fa-sort absolute right-3 top-1/2 -translate-y-1/2 text-muted text-xs pointer-events-none"></i>
                         </div>
                     </div>
                     
                     <button v-if="!isLocked && $can('attendance.manage')" 
                         @click="markAllPresent"
-                        class="shrink-0 w-full md:w-auto md:px-4 py-2 h-10 flex items-center justify-center gap-2 bg-slate-900 text-white rounded-xl shadow-md hover:bg-slate-800 transition-all text-xs font-bold uppercase tracking-widest"
+                        class="shrink-0 w-full md:w-auto md:px-4 py-2 h-10 flex items-center justify-center gap-2 btn-inst rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer"
                         title="Marcar todos como Presentes"
                     >
                         <i class="fas fa-check-double"></i>
@@ -304,53 +301,53 @@ function toggleNote(rowId) {
             </div>
 
             <!-- Lock Warning -->
-            <div v-if="isLocked" class="flex items-center gap-4 p-4 bg-amber-50 border-2 border-amber-100 rounded-2xl animate-fade-in-up" style="animation-delay: 150ms">
-                <div class="w-8 h-8 bg-amber-100 text-amber-600 rounded-xl flex items-center justify-center flex-shrink-0">
+            <div v-if="isLocked" class="flex items-center gap-3.5 p-4 bg-[var(--status-warning-soft)] border border-[#FFC107]/30 rounded-2xl">
+                <div class="w-8 h-8 kpi-icon-warning rounded-xl flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-shield-halved"></i>
                 </div>
-                <p class="text-xs font-bold text-amber-800 leading-relaxed">
+                <p class="text-xs font-semibold text-[var(--status-warning-text)] leading-relaxed">
                     Modo Lectura. Esta sesión ya fue finalizada y está protegida.
                 </p>
             </div>
 
             <!-- Attendance List -->
-            <div class="bg-white rounded-3xl shadow-xl border-2 border-slate-100 animate-fade-in-up" style="animation-delay: 200ms">
-                <div v-if="filteredRows.length === 0" class="p-10 text-center text-slate-400 font-bold">
-                    <i class="fas fa-search text-3xl mb-3 opacity-20"></i>
+            <div class="card-modern rounded-2xl">
+                <div v-if="filteredRows.length === 0" class="p-10 text-center text-muted font-semibold">
+                    <i class="fas fa-search text-3xl mb-3 opacity-30"></i>
                     <p>No se encontraron estudiantes.</p>
                 </div>
 
-                <div class="divide-y-2 divide-slate-50">
+                <div class="divide-y divide-[var(--ui-border-subtle)]">
                     <div 
                         v-for="(row, idx) in filteredRows" 
                         :key="row.enrollment_id"
-                        class="p-4 sm:p-5 hover:bg-slate-50/50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        class="p-3.5 sm:p-4 hover:bg-[var(--inst-primary-soft)]/30 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         :class="[
-                            {'opacity-75 grayscale': isLocked},
-                            idx === 0 ? 'rounded-t-3xl' : '',
-                            idx === filteredRows.length - 1 ? 'rounded-b-3xl' : ''
+                            {'opacity-75': isLocked},
+                            idx === 0 ? 'rounded-t-2xl' : '',
+                            idx === filteredRows.length - 1 ? 'rounded-b-2xl' : ''
                         ]"
                         :style="activeNoteId === row.enrollment_id ? 'position: relative; z-index: 50;' : 'position: relative; z-index: 1;'"
                     >
                         <!-- Info Estudiante -->
-                        <div class="flex items-center gap-4">
-                            <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center font-black text-[10px]">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-8 h-8 rounded-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted flex items-center justify-center font-bold text-[11px] tabular-nums">
                                 {{ idx + 1 }}
                             </div>
                             <div>
-                                <h3 class="text-sm font-black text-slate-800">{{ row.student_name }}</h3>
-                                <p class="text-xs font-bold text-slate-400 mt-0.5"><i class="fas fa-id-card opacity-50 mr-1"></i> {{ row.cedula || 'Sin Cédula' }}</p>
+                                <h3 class="text-sm font-bold text-main">{{ row.student_name }}</h3>
+                                <p class="text-xs font-medium text-muted mt-0.5"><i class="fas fa-id-card opacity-60 mr-1"></i> {{ row.cedula || 'Sin Cédula' }}</p>
                             </div>
                         </div>
 
                         <!-- Botones de Asistencia -->
-                        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto ml-12 sm:ml-0">
+                        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto ml-11 sm:ml-0">
                             <!-- Presente -->
                             <button 
                                 @click="setStatus(row, 'present')"
                                 :disabled="isLocked || !$can('attendance.manage')"
-                                class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sm font-black transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed"
-                                :class="row.status === 'present' ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30 scale-110 z-10' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
+                                class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-sm font-extrabold transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed cursor-pointer"
+                                :class="row.status === 'present' ? 'bg-[#28A745] text-white shadow-md scale-105 z-10' : 'bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted hover:text-main'"
                                 title="Presente"
                             >
                                 P
@@ -359,8 +356,8 @@ function toggleNote(rowId) {
                             <button 
                                 @click="setStatus(row, 'absent')"
                                 :disabled="isLocked || !$can('attendance.manage')"
-                                class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sm font-black transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed"
-                                :class="row.status === 'absent' ? 'bg-red-500 text-white shadow-lg shadow-red-500/30 scale-110 z-10' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
+                                class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-sm font-extrabold transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed cursor-pointer"
+                                :class="row.status === 'absent' ? 'bg-[#DC3545] text-white shadow-md scale-105 z-10' : 'bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted hover:text-main'"
                                 title="Ausente"
                             >
                                 A
@@ -369,8 +366,8 @@ function toggleNote(rowId) {
                             <button 
                                 @click="setStatus(row, 'late')"
                                 :disabled="isLocked || !$can('attendance.manage')"
-                                class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sm font-black transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed"
-                                :class="row.status === 'late' ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30 scale-110 z-10' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
+                                class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-sm font-extrabold transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed cursor-pointer"
+                                :class="row.status === 'late' ? 'bg-[#FFC107] text-[#212529] shadow-md scale-105 z-10' : 'bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted hover:text-main'"
                                 title="Tardanza"
                             >
                                 T
@@ -379,21 +376,21 @@ function toggleNote(rowId) {
                             <button 
                                 @click="setStatus(row, 'excused')"
                                 :disabled="isLocked || !$can('attendance.manage')"
-                                class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sm font-black transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed"
-                                :class="row.status === 'excused' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/30 scale-110 z-10' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
+                                class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-sm font-extrabold transition-all transform active:scale-95 disabled:active:scale-100 disabled:cursor-not-allowed cursor-pointer"
+                                :class="row.status === 'excused' ? 'bg-[#0044CC] text-white shadow-md scale-105 z-10' : 'bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted hover:text-main'"
                                 title="Justificado"
                             >
                                 J
                             </button>
 
-                            <div class="w-px h-8 bg-slate-200 mx-1"></div>
+                            <div class="w-px h-7 bg-[var(--ui-border)] mx-1"></div>
 
                             <!-- Botón Observaciones -->
                             <div class="relative">
                                 <button 
                                     @click.stop="toggleNote(row.enrollment_id)"
-                                    class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sm transition-all"
-                                    :class="row.notes ? 'bg-primary-100 text-primary-600 font-black' : 'bg-transparent text-slate-300 hover:bg-slate-100 hover:text-slate-500'"
+                                    class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-sm transition-all cursor-pointer"
+                                    :class="row.notes ? 'bg-[var(--inst-primary-soft)] text-inst font-bold' : 'text-muted hover:bg-[var(--ui-bg-subtle)] hover:text-main'"
                                     title="Observaciones"
                                 >
                                     <i class="fas fa-comment-dots" :class="{'animate-pulse': row.saving}"></i>
@@ -410,21 +407,21 @@ function toggleNote(rowId) {
                                 <div 
                                     v-if="activeNoteId === row.enrollment_id"
                                     @click.stop
-                                    class="absolute right-0 w-72 bg-white border-2 border-slate-100 p-3.5 rounded-2xl shadow-2xl z-50 animate-fade-in-up"
+                                    class="absolute right-0 w-72 bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] p-3.5 rounded-2xl shadow-2xl z-50"
                                     :class="idx >= Math.max(1, filteredRows.length - 2) ? 'bottom-full mb-3' : 'top-full mt-3'"
                                 >
                                     <div class="flex items-center justify-between mb-2">
-                                        <span class="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
-                                            <i class="fas fa-comment-alt text-primary-500"></i> Observación
+                                        <span class="text-[10px] font-bold uppercase text-muted tracking-wider flex items-center gap-1.5">
+                                            <i class="fas fa-comment-alt text-inst"></i> Observación
                                         </span>
-                                        <button @click="activeNoteId = null" class="text-slate-300 hover:text-slate-500 transition-colors p-1">
+                                        <button @click="activeNoteId = null" class="text-muted hover:text-main transition-colors p-1">
                                             <i class="fas fa-times text-xs"></i>
                                         </button>
                                     </div>
                                     <textarea 
                                         v-model="row.notes"
                                         :disabled="isLocked || !$can('attendance.manage')"
-                                        class="w-full bg-slate-50 border-2 border-slate-100 rounded-xl px-3 py-2 text-xs text-slate-700 focus:border-primary-400 focus:bg-white focus:ring-0 outline-none resize-none disabled:bg-slate-100 disabled:text-slate-400 font-medium transition-all"
+                                        class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none resize-none disabled:opacity-60 font-medium transition-all"
                                         rows="3"
                                         placeholder="Escribe el motivo..."
                                     ></textarea>
@@ -432,14 +429,14 @@ function toggleNote(rowId) {
                                         <button 
                                             @click="activeNoteId = null"
                                             type="button"
-                                            class="px-3 py-1.5 text-slate-400 hover:text-slate-600 text-[10px] font-bold uppercase tracking-wider transition-colors"
+                                            class="px-3 py-1.5 text-muted hover:text-main text-[10px] font-bold uppercase tracking-wider transition-colors"
                                         >
                                             Cerrar
                                         </button>
                                         <button 
                                             v-if="!isLocked"
                                             @click="saveNote(row)" 
-                                            class="px-4 py-1.5 bg-primary-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-primary-500 transition-all shadow-md shadow-primary-600/20 active:scale-95"
+                                            class="px-4 py-1.5 btn-inst text-[10px] font-bold uppercase tracking-wider rounded-xl cursor-pointer"
                                         >
                                             Guardar
                                         </button>

@@ -625,21 +625,23 @@ const studentStatusMap = {
 </script>
 
 <template>
-    <AppLayout :title="`Expediente de ${student.first_name}`">
-        <div class="space-y-8 max-w-7xl mx-auto pb-12">
+    <AppLayout
+        :title="`Expediente de ${student.first_name}`"
+        subtitle="Historial de inscripciones, calificaciones y asistencias"
+    >
+        <div class="space-y-6 max-w-7xl mx-auto pb-12">
 
-            <!-- Header -->
-            <div class="flex items-center gap-4 animate-fade-in-up">
+            <!-- Volver / Breadcrumb -->
+            <div class="flex items-center gap-3">
                 <Link href="/admin/students"
-                      class="w-10 h-10 rounded-xl bg-white text-slate-400 hover:text-primary-600 shadow-sm flex items-center justify-center transition-all hover:-translate-x-1 shrink-0 border border-slate-100">
-                    <i class="fas fa-arrow-left"></i>
+                      class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted font-bold text-xs uppercase tracking-wider hover:text-inst transition-all flex items-center gap-2 group">
+                    <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i> Volver
                 </Link>
-                <div>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800">
-                        Expediente <span class="gradient-text">Académico</span>
-                    </h2>
-                    <p class="text-slate-400 text-sm font-medium mt-0.5">Historial de inscripciones, calificaciones y asistencias</p>
-                </div>
+                <nav class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                    <Link href="/admin/students" class="hover:text-inst transition-colors">Directorio</Link>
+                    <i class="fas fa-chevron-right text-[8px]"></i>
+                    <span class="text-main">Expediente</span>
+                </nav>
             </div>
 
             <!-- Profile Card -->

@@ -100,7 +100,7 @@ const sectionsDatasets = computed(() => ([
     {
         label: 'Promedio de Calificación (pts)',
         data: (props.metrics?.sections || []).map(s => s.average),
-        backgroundColor: '#336b87',
+        backgroundColor: '#003399',
     }
 ]))
 
@@ -110,14 +110,14 @@ const lapsesTrendDatasets = computed(() => ([
     {
         label: 'Promedio del Lapso',
         data: (props.metrics?.lapses_trend || []).map(l => l.average),
-        borderColor: '#336b87',
-        backgroundColor: 'rgba(51, 107, 135, 0.1)',
+        borderColor: '#003399',
+        backgroundColor: 'rgba(0, 51, 153, 0.1)',
     },
     {
         label: '% Aprobación',
         data: (props.metrics?.lapses_trend || []).map(l => l.pass_rate !== null ? (l.pass_rate / 5).toFixed(2) : null), // Normalized to 20 scale for dual comparison
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.05)',
+        borderColor: '#28A745',
+        backgroundColor: 'rgba(40, 167, 69, 0.08)',
         borderDash: [5, 5],
     }
 ]))
@@ -133,38 +133,37 @@ const exportPdfUrl = computed(() => {
 
 <template>
     <AppLayout title="Estadísticas y Análisis">
-        <div class="space-y-6">
+        <div class="space-y-6 max-w-7xl mx-auto">
             <!-- Header Banner -->
-            <div class="glass-card rounded-3xl p-6 lg:p-8 relative overflow-hidden border border-white/60 shadow-xl shadow-primary-900/5">
-                <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary-500 via-primary-400 to-accent-400"></div>
+            <div class="card-modern rounded-2xl p-5 lg:p-6 relative overflow-hidden border-t-[3px] border-t-[#003399] dark:border-t-[#3B76F6]">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-100/70 text-primary-700 text-xs font-bold mb-2">
-                            <i class="fas fa-chart-line text-[11px]"></i>
+                        <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-lg bg-[var(--inst-primary-soft)] text-inst text-[11px] font-bold mb-2">
+                            <i class="fas fa-chart-line text-[10px]"></i>
                             Panel de Inteligencia Académica
                         </div>
-                        <h1 class="text-2xl lg:text-3xl font-black text-slate-800 tracking-tight">
+                        <h1 class="text-xl lg:text-2xl font-extrabold text-main tracking-tight">
                             Estadísticas y Análisis
                         </h1>
-                        <p class="text-slate-500 text-sm mt-1">
+                        <p class="text-muted text-xs mt-1">
                             Monitoreo en tiempo real de rendimiento, índices de aprobación e indicadores clave del departamento.
                         </p>
                     </div>
 
                     <!-- Action buttons -->
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2.5">
                         <a
                             :href="exportExcelUrl"
                             target="_blank"
-                            class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold text-main bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#28A745]/40 transition-all flex items-center gap-2 cursor-pointer"
                         >
-                            <i class="fas fa-file-excel text-emerald-600 text-sm"></i>
+                            <i class="fas fa-file-excel text-[var(--status-success-text)] text-sm"></i>
                             Exportar Excel
                         </a>
                         <a
                             :href="exportPdfUrl"
                             target="_blank"
-                            class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 transition-all shadow-md shadow-primary-600/20 flex items-center gap-2 cursor-pointer"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold btn-inst flex items-center gap-2 cursor-pointer"
                         >
                             <i class="fas fa-file-pdf text-sm"></i>
                             Informe PDF
@@ -173,14 +172,14 @@ const exportPdfUrl = computed(() => {
                 </div>
 
                 <!-- Filter Bar -->
-                <div class="mt-6 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="mt-5 pt-5 border-t border-[var(--ui-border-subtle)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <!-- School Year -->
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Año Escolar</label>
+                        <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Año Escolar</label>
                         <select
                             v-model="yearFilter"
                             @change="onYearChange"
-                            class="w-full text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition-all"
+                            class="w-full text-xs font-semibold text-main bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3 py-2.5 focus:bg-[var(--ui-bg-surface)] focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none transition-all"
                         >
                             <option v-for="y in schoolYears" :key="y.id" :value="y.id">
                                 {{ y.name }} {{ y.is_active ? '(Activo)' : '' }}
@@ -190,11 +189,11 @@ const exportPdfUrl = computed(() => {
 
                     <!-- Lapse -->
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Lapso</label>
+                        <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Lapso</label>
                         <select
                             v-model="lapseFilter"
                             @change="applyFilters"
-                            class="w-full text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition-all"
+                            class="w-full text-xs font-semibold text-main bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3 py-2.5 focus:bg-[var(--ui-bg-surface)] focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none transition-all"
                         >
                             <option value="all">Todos los lapsos (Consolidado)</option>
                             <option v-for="l in lapses" :key="l.id" :value="l.id">
@@ -205,11 +204,11 @@ const exportPdfUrl = computed(() => {
 
                     <!-- Grade Level -->
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Año / Grado</label>
+                        <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Año / Grado</label>
                         <select
                             v-model="gradeLevelFilter"
                             @change="onGradeLevelChange"
-                            class="w-full text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition-all"
+                            class="w-full text-xs font-semibold text-main bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3 py-2.5 focus:bg-[var(--ui-bg-surface)] focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none transition-all"
                         >
                             <option value="all">Todos los grados</option>
                             <option v-for="lvl in gradeLevels" :key="lvl.id" :value="lvl.id">
@@ -220,11 +219,11 @@ const exportPdfUrl = computed(() => {
 
                     <!-- Section -->
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Sección</label>
+                        <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Sección</label>
                         <select
                             v-model="sectionFilter"
                             @change="applyFilters"
-                            class="w-full text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition-all"
+                            class="w-full text-xs font-semibold text-main bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3 py-2.5 focus:bg-[var(--ui-bg-surface)] focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none transition-all"
                         >
                             <option value="all">Todas las secciones</option>
                             <option v-for="s in filteredSections" :key="s.id" :value="s.id">
@@ -236,59 +235,59 @@ const exportPdfUrl = computed(() => {
             </div>
 
             <!-- KPI Cards Row -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <!-- Tasa de Aprobación -->
-                <div class="glass-card rounded-2xl p-5 border border-white/70 shadow-lg shadow-emerald-900/5 relative overflow-hidden group hover:-translate-y-1 transition-all duration-300">
+                <div class="card-modern card-kpi card-kpi-success rounded-xl p-4">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Tasa de Aprobación</span>
-                        <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                            <i class="fas fa-user-check"></i>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Tasa de Aprobación</span>
+                        <div class="w-9 h-9 rounded-xl kpi-icon-success flex items-center justify-center">
+                            <i class="fas fa-user-check text-sm"></i>
                         </div>
                     </div>
-                    <div class="mt-4 flex items-baseline gap-2">
-                        <span class="text-3xl font-black text-slate-800">{{ metrics.kpis?.pass_rate }}%</span>
-                        <span class="text-xs font-semibold text-emerald-600">({{ metrics.kpis?.passed_count }} aprobados)</span>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-2xl font-extrabold text-main tabular-nums">{{ metrics.kpis?.pass_rate }}%</span>
+                        <span class="text-xs font-semibold text-[var(--status-success-text)]">({{ metrics.kpis?.passed_count }} aprobados)</span>
                     </div>
-                    <div class="mt-3 w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                        <div class="bg-emerald-500 h-full rounded-full transition-all duration-500" :style="{ width: `${metrics.kpis?.pass_rate || 0}%` }"></div>
+                    <div class="mt-3 w-full bg-[var(--ui-border)] h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-[#28A745] h-full rounded-full transition-all duration-500" :style="{ width: `${metrics.kpis?.pass_rate || 0}%` }"></div>
                     </div>
                 </div>
 
                 <!-- Promedio General -->
-                <div class="glass-card rounded-2xl p-5 border border-white/70 shadow-lg shadow-primary-900/5 relative overflow-hidden group hover:-translate-y-1 transition-all duration-300">
+                <div class="card-modern card-kpi rounded-xl p-4">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Promedio General</span>
-                        <div class="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center">
-                            <i class="fas fa-graduation-cap"></i>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Promedio General</span>
+                        <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center">
+                            <i class="fas fa-graduation-cap text-sm"></i>
                         </div>
                     </div>
-                    <div class="mt-4 flex items-baseline gap-2">
-                        <span class="text-3xl font-black text-slate-800">{{ metrics.kpis?.overall_average }}</span>
-                        <span class="text-xs text-slate-400 font-bold">/ 20 pts</span>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-2xl font-extrabold text-main tabular-nums">{{ metrics.kpis?.overall_average }}</span>
+                        <span class="text-xs text-muted font-bold">/ 20 pts</span>
                     </div>
-                    <p class="text-xs text-slate-500 mt-2 font-medium">
+                    <p class="text-[11px] text-muted mt-2 font-medium">
                         Escala oficial de evaluación vigesimal
                     </p>
                 </div>
 
                 <!-- Materia Crítica -->
-                <div class="glass-card rounded-2xl p-5 border border-white/70 shadow-lg shadow-red-900/5 relative overflow-hidden group hover:-translate-y-1 transition-all duration-300">
+                <div class="card-modern rounded-xl p-4 border-t-[3px] border-t-[#DC3545]">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Mayor Alerta</span>
-                        <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
-                            <i class="fas fa-exclamation-triangle"></i>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Mayor Alerta</span>
+                        <div class="w-9 h-9 rounded-xl bg-[var(--status-danger-soft)] text-[var(--status-danger)] flex items-center justify-center">
+                            <i class="fas fa-exclamation-triangle text-sm"></i>
                         </div>
                     </div>
                     <div class="mt-3">
-                        <div class="text-sm font-black text-slate-800 line-clamp-1" :title="metrics.kpis?.critical_subject?.name || 'Ninguna'">
+                        <div class="text-sm font-extrabold text-main line-clamp-1" :title="metrics.kpis?.critical_subject?.name || 'Ninguna'">
                             {{ metrics.kpis?.critical_subject?.name || 'Ninguna' }}
                         </div>
                         <div class="flex items-center gap-2 mt-1">
-                            <span class="text-xs font-bold text-red-600">
+                            <span class="text-xs font-bold text-[var(--status-danger)] tabular-nums">
                                 {{ metrics.kpis?.critical_subject?.fail_rate || 0 }}% aplazados
                             </span>
-                            <span class="text-slate-300">•</span>
-                            <span class="text-xs text-slate-500 font-medium">
+                            <span class="text-muted">•</span>
+                            <span class="text-xs text-muted font-medium tabular-nums">
                                 Prom: {{ metrics.kpis?.critical_subject?.average || 0 }}
                             </span>
                         </div>
@@ -296,30 +295,30 @@ const exportPdfUrl = computed(() => {
                 </div>
 
                 <!-- Total Evaluaciones -->
-                <div class="glass-card rounded-2xl p-5 border border-white/70 shadow-lg shadow-sky-900/5 relative overflow-hidden group hover:-translate-y-1 transition-all duration-300">
+                <div class="card-modern card-kpi card-kpi-warning rounded-xl p-4">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Evaluaciones</span>
-                        <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
-                            <i class="fas fa-clipboard-check"></i>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Total Evaluaciones</span>
+                        <div class="w-9 h-9 rounded-xl kpi-icon-warning flex items-center justify-center">
+                            <i class="fas fa-clipboard-check text-sm"></i>
                         </div>
                     </div>
-                    <div class="mt-4 flex items-baseline gap-2">
-                        <span class="text-3xl font-black text-slate-800">{{ metrics.kpis?.total_grades }}</span>
-                        <span class="text-xs font-semibold text-slate-500">notas</span>
+                    <div class="mt-3 flex items-baseline gap-2">
+                        <span class="text-2xl font-extrabold text-main tabular-nums">{{ metrics.kpis?.total_grades }}</span>
+                        <span class="text-xs font-semibold text-muted">notas</span>
                     </div>
-                    <p class="text-xs text-slate-500 mt-2 font-medium">
+                    <p class="text-[11px] text-muted mt-2 font-medium">
                         {{ metrics.kpis?.total_students }} alumnos evaluados
                     </p>
                 </div>
             </div>
 
-            <!-- Charts Row 1: Aprobados vs Reprobados & Histograma -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- Doughnut Chart: Aprobados vs Reprobados -->
-                <div class="lg:col-span-5 glass-card rounded-3xl p-6 border border-white/60 shadow-xl shadow-primary-900/5 flex flex-col justify-between">
+            <!-- Charts Row 1 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Doughnut Chart -->
+                <div class="lg:col-span-5 card-modern rounded-2xl p-5 flex flex-col justify-between">
                     <div>
-                        <h3 class="text-base font-bold text-slate-800">Proporción de Aprobación</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Relación entre calificaciones aprobadas y reprobadas</p>
+                        <h3 class="text-sm font-bold text-main">Proporción de Aprobación</h3>
+                        <p class="text-xs text-muted mt-0.5">Relación entre calificaciones aprobadas y reprobadas</p>
                     </div>
                     <div class="py-4">
                         <DoughnutChart
@@ -328,27 +327,27 @@ const exportPdfUrl = computed(() => {
                             :data="doughnutData"
                             :colors="doughnutColors"
                         />
-                        <div v-else class="text-center py-12 text-slate-400 text-xs">
+                        <div v-else class="text-center py-12 text-muted text-xs">
                             No hay calificaciones registradas para este filtro
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2 pt-4 border-t border-slate-100 text-center">
-                        <div class="bg-emerald-50 rounded-xl p-2.5">
-                            <span class="text-[10px] uppercase font-bold text-emerald-600 tracking-wider">Aprobados</span>
-                            <div class="text-lg font-black text-emerald-700">{{ metrics.kpis?.pass_rate }}%</div>
+                    <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-[var(--ui-border-subtle)] text-center">
+                        <div class="bg-[var(--status-success-soft)] rounded-xl p-2.5">
+                            <span class="text-[10px] uppercase font-bold text-[var(--status-success-text)] tracking-wider">Aprobados</span>
+                            <div class="text-lg font-extrabold text-[var(--status-success-text)] tabular-nums">{{ metrics.kpis?.pass_rate }}%</div>
                         </div>
-                        <div class="bg-red-50 rounded-xl p-2.5">
-                            <span class="text-[10px] uppercase font-bold text-red-600 tracking-wider">Reprobados</span>
-                            <div class="text-lg font-black text-red-700">{{ metrics.kpis?.fail_rate }}%</div>
+                        <div class="bg-[var(--status-danger-soft)] rounded-xl p-2.5">
+                            <span class="text-[10px] uppercase font-bold text-[var(--status-danger)] tracking-wider">Reprobados</span>
+                            <div class="text-lg font-extrabold text-[var(--status-danger)] tabular-nums">{{ metrics.kpis?.fail_rate }}%</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Bar Chart: Distribución Pedagógica (Histograma) -->
-                <div class="lg:col-span-7 glass-card rounded-3xl p-6 border border-white/60 shadow-xl shadow-primary-900/5 flex flex-col justify-between">
+                <!-- Bar Chart -->
+                <div class="lg:col-span-7 card-modern rounded-2xl p-5 flex flex-col justify-between">
                     <div>
-                        <h3 class="text-base font-bold text-slate-800">Distribución de Calificaciones</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Conteo de calificaciones según escala pedagógica de rendimiento</p>
+                        <h3 class="text-sm font-bold text-main">Distribución de Calificaciones</h3>
+                        <p class="text-xs text-muted mt-0.5">Conteo de calificaciones según escala pedagógica de rendimiento</p>
                     </div>
                     <div class="py-4">
                         <BarChart
@@ -357,23 +356,23 @@ const exportPdfUrl = computed(() => {
                             :datasets="histogramDatasets"
                             unit=" notas"
                         />
-                        <div v-else class="text-center py-12 text-slate-400 text-xs">
+                        <div v-else class="text-center py-12 text-muted text-xs">
                             No hay datos para graficar
                         </div>
                     </div>
-                    <div class="text-xs text-slate-400 text-right">
-                        Total evaluado: <strong class="text-slate-600">{{ metrics.kpis?.total_grades }} calificaciones</strong>
+                    <div class="text-xs text-muted text-right">
+                        Total evaluado: <strong class="text-main tabular-nums">{{ metrics.kpis?.total_grades }} calificaciones</strong>
                     </div>
                 </div>
             </div>
 
-            <!-- Charts Row 2: Top Aplazados & Comparativa de Secciones -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Charts Row 2 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <!-- Top Materias con más Aplazados -->
-                <div class="lg:col-span-6 glass-card rounded-3xl p-6 border border-white/60 shadow-xl shadow-primary-900/5">
+                <div class="lg:col-span-6 card-modern rounded-2xl p-5">
                     <div>
-                        <h3 class="text-base font-bold text-slate-800">Top Materias con Mayor Índice de Aplazados</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Asignaturas que requieren mayor atención y refuerzo académico</p>
+                        <h3 class="text-sm font-bold text-main">Top Materias con Mayor Índice de Aplazados</h3>
+                        <p class="text-xs text-muted mt-0.5">Asignaturas que requieren mayor atención y refuerzo académico</p>
                     </div>
                     <div class="mt-4">
                         <BarChart
@@ -384,17 +383,17 @@ const exportPdfUrl = computed(() => {
                             :maxVal="100"
                             unit="%"
                         />
-                        <div v-else class="text-center py-12 text-slate-400 text-xs">
+                        <div v-else class="text-center py-12 text-muted text-xs">
                             Sin materias reprobadas en este filtro
                         </div>
                     </div>
                 </div>
 
                 <!-- Comparativa de Secciones -->
-                <div class="lg:col-span-6 glass-card rounded-3xl p-6 border border-white/60 shadow-xl shadow-primary-900/5">
+                <div class="lg:col-span-6 card-modern rounded-2xl p-5">
                     <div>
-                        <h3 class="text-base font-bold text-slate-800">Rendimiento Promedio por Sección</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Comparativa del promedio académico obtenido por cada aula</p>
+                        <h3 class="text-sm font-bold text-main">Rendimiento Promedio por Sección</h3>
+                        <p class="text-xs text-muted mt-0.5">Comparativa del promedio académico obtenido por cada aula</p>
                     </div>
                     <div class="mt-4">
                         <BarChart
@@ -404,7 +403,7 @@ const exportPdfUrl = computed(() => {
                             :maxVal="20"
                             unit=" pts"
                         />
-                        <div v-else class="text-center py-12 text-slate-400 text-xs">
+                        <div v-else class="text-center py-12 text-muted text-xs">
                             No hay secciones con evaluaciones registradas
                         </div>
                     </div>
@@ -412,18 +411,18 @@ const exportPdfUrl = computed(() => {
             </div>
 
             <!-- Charts Row 3: Evolución Inter-Lapsos -->
-            <div v-if="metrics.lapses_trend && metrics.lapses_trend.length > 0" class="glass-card rounded-3xl p-6 border border-white/60 shadow-xl shadow-primary-900/5">
+            <div v-if="metrics.lapses_trend && metrics.lapses_trend.length > 0" class="card-modern rounded-2xl p-5">
                 <div class="flex items-center justify-between">
                     <div>
-                        <h3 class="text-base font-bold text-slate-800">Evolución de Rendimiento a lo Largo del Año</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Comparativa del promedio general obtenido en cada lapso académico</p>
+                        <h3 class="text-sm font-bold text-main">Evolución de Rendimiento a lo Largo del Año</h3>
+                        <p class="text-xs text-muted mt-0.5">Comparativa del promedio general obtenido en cada lapso académico</p>
                     </div>
                     <div class="hidden sm:flex items-center gap-4 text-xs font-semibold">
-                        <span class="flex items-center gap-1.5 text-primary-600">
-                            <span class="w-3 h-0.5 bg-primary-500 inline-block"></span> Promedio (pts)
+                        <span class="flex items-center gap-1.5 text-inst">
+                            <span class="w-3 h-0.5 bg-[#003399] dark:bg-[#7BA8FF] inline-block"></span> Promedio (pts)
                         </span>
-                        <span class="flex items-center gap-1.5 text-emerald-600">
-                            <span class="w-3 h-0.5 border-t-2 border-dashed border-emerald-500 inline-block"></span> % Aprobación normalizado
+                        <span class="flex items-center gap-1.5 text-[var(--status-success-text)]">
+                            <span class="w-3 h-0.5 border-t-2 border-dashed border-[#28A745] inline-block"></span> % Aprobación normalizado
                         </span>
                     </div>
                 </div>
@@ -437,26 +436,26 @@ const exportPdfUrl = computed(() => {
             </div>
 
             <!-- Tabla de Rendimiento por Materia -->
-            <div class="glass-card rounded-3xl p-6 border border-white/60 shadow-xl shadow-primary-900/5">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div class="card-modern rounded-2xl p-5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
                     <div>
-                        <h3 class="text-base font-bold text-slate-800">Rendimiento Detallado por Asignatura</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Sábana estadística consolidada con porcentajes y promedios</p>
+                        <h3 class="text-sm font-bold text-main">Rendimiento Detallado por Asignatura</h3>
+                        <p class="text-xs text-muted mt-0.5">Sábana estadística consolidada con porcentajes y promedios</p>
                     </div>
                     <div class="relative w-full md:w-64">
-                        <i class="fas fa-search absolute left-3 top-3 text-slate-400 text-xs"></i>
+                        <i class="fas fa-search absolute left-3 top-2.5 text-muted text-xs"></i>
                         <input
                             v-model="subjectSearch"
                             type="text"
                             placeholder="Buscar materia o código..."
-                            class="w-full text-xs pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition-all"
+                            class="w-full text-xs pl-8 pr-3 py-2 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-main placeholder:text-muted rounded-xl focus:bg-[var(--ui-bg-surface)] focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none transition-all"
                         />
                     </div>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs text-slate-600">
-                        <thead class="bg-slate-50 text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-100">
+                    <table class="w-full text-left text-xs text-main">
+                        <thead class="bg-[var(--ui-bg-subtle)] text-muted font-bold uppercase tracking-wider text-[10px] border-b border-[var(--ui-border)]">
                             <tr>
                                 <th class="py-3 px-4">Código</th>
                                 <th class="py-3 px-4">Materia</th>
@@ -467,31 +466,31 @@ const exportPdfUrl = computed(() => {
                                 <th class="py-3 px-4 text-center">Promedio</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 font-medium">
+                        <tbody class="divide-y divide-[var(--ui-border-subtle)] font-medium">
                             <tr
                                 v-for="sub in filteredSubjects"
                                 :key="sub.id"
-                                class="hover:bg-slate-50/80 transition-colors"
+                                class="hover:bg-[var(--inst-primary-soft)]/30 transition-colors"
                             >
-                                <td class="py-3.5 px-4 font-mono text-[11px] text-slate-500">{{ sub.code }}</td>
-                                <td class="py-3.5 px-4 font-bold text-slate-800">{{ sub.name }}</td>
-                                <td class="py-3.5 px-4 text-center">{{ sub.evaluated }}</td>
-                                <td class="py-3.5 px-4 text-center text-emerald-600 font-bold">{{ sub.passed }}</td>
-                                <td class="py-3.5 px-4 text-center text-red-600 font-bold">{{ sub.failed }}</td>
-                                <td class="py-3.5 px-4 text-center">
+                                <td class="py-3 px-4 font-mono text-[11px] text-muted">{{ sub.code }}</td>
+                                <td class="py-3 px-4 font-bold text-main">{{ sub.name }}</td>
+                                <td class="py-3 px-4 text-center tabular-nums">{{ sub.evaluated }}</td>
+                                <td class="py-3 px-4 text-center text-[var(--status-success-text)] font-bold tabular-nums">{{ sub.passed }}</td>
+                                <td class="py-3 px-4 text-center text-[var(--status-danger)] font-bold tabular-nums">{{ sub.failed }}</td>
+                                <td class="py-3 px-4 text-center">
                                     <span
-                                        class="px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase"
-                                        :class="sub.pass_rate >= 75 ? 'bg-emerald-100 text-emerald-700' : (sub.pass_rate >= 50 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700')"
+                                        class="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase tabular-nums"
+                                        :class="sub.pass_rate >= 75 ? 'bg-[var(--status-success-soft)] text-[var(--status-success-text)]' : (sub.pass_rate >= 50 ? 'bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]' : 'bg-[var(--status-danger-soft)] text-[var(--status-danger)]')"
                                     >
                                         {{ sub.pass_rate }}%
                                     </span>
                                 </td>
-                                <td class="py-3.5 px-4 text-center font-black text-slate-800">
+                                <td class="py-3 px-4 text-center font-extrabold text-main tabular-nums">
                                     {{ sub.average }}
                                 </td>
                             </tr>
                             <tr v-if="filteredSubjects.length === 0">
-                                <td colspan="7" class="py-8 text-center text-slate-400">
+                                <td colspan="7" class="py-8 text-center text-muted">
                                     No se encontraron materias registradas para los filtros seleccionados.
                                 </td>
                             </tr>

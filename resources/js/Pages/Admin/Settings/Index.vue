@@ -39,16 +39,11 @@ function uploadLogo() {
 </script>
 
 <template>
-    <AppLayout title="Configuración Institucional">
-        <div class="space-y-8 max-w-4xl mx-auto">
-            <!-- Header -->
-            <div class="animate-fade-in-up">
-                <h1 class="text-3xl font-extrabold text-slate-800">
-                    Configuración <span class="gradient-text">Institucional</span>
-                </h1>
-                <p class="text-slate-400 font-medium mt-2">Datos que aparecerán en el encabezado del boletín y documentos PDF</p>
-            </div>
-
+    <AppLayout
+        title="Configuración Institucional"
+        subtitle="Datos que aparecerán en el encabezado del boletín y documentos PDF"
+    >
+        <div class="space-y-6 max-w-4xl mx-auto">
             <!-- Logo -->
             <div class="glass-card rounded-3xl p-8 shadow-xl animate-fade-in-up" style="animation-delay: 50ms">
                 <h2 class="text-lg font-black text-slate-700 mb-6 flex items-center gap-3">

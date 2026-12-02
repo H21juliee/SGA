@@ -136,17 +136,14 @@ function roleColor(name) {
 </script>
 
 <template>
-    <AppLayout title="Roles y Permisos">
-        <div class="space-y-8 max-w-12xl mx-auto">
-            <!-- Header -->
-            <div class="flex flex-col lg:flex-row gap-6 items-center justify-between animate-fade-in-up">
-                <div>
-                    <h2 class="text-3xl font-extrabold text-slate-800">
-                        Roles y <span class="gradient-text">Permisos</span>
-                    </h2>
-                    <p class="text-slate-400 font-medium mt-1">Crea roles personalizados y asigna los permisos que necesitan</p>
-                </div>
-                <button v-if="$can('roles.manage')" @click="openCreateModal" class="flex items-center gap-2 px-6 py-3.5 bg-primary-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary-600/20 hover:bg-primary-500 hover:-translate-y-0.5 transition-all">
+    <AppLayout
+        title="Roles y Permisos"
+        subtitle="Crea roles personalizados y asigna los permisos que necesitan"
+    >
+        <div class="space-y-6 max-w-12xl mx-auto">
+            <!-- Action Row -->
+            <div v-if="$can('roles.manage')" class="flex justify-end">
+                <button @click="openCreateModal" class="flex items-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer">
                     <i class="fas fa-plus"></i>
                     Nuevo Rol
                 </button>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Line } from 'vue-chartjs'
+import { useTheme } from '@/Composables/useTheme'
 import {
     Chart as ChartJS,
     Title,
@@ -14,6 +15,11 @@ import {
 } from 'chart.js'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, PointElement, CategoryScale, LinearScale, Filler)
+
+const { theme } = useTheme()
+const isDark = computed(() => theme.value === 'dark')
+const textColor = computed(() => isDark.value ? '#9AA0A6' : '#6C757D')
+const gridColor = computed(() => isDark.value ? 'rgba(60, 65, 73, 0.7)' : 'rgba(233, 236, 239, 0.9)')
 
 const props = defineProps({
     labels: {
@@ -56,7 +62,7 @@ const chartOptions = computed(() => ({
             labels: {
                 boxWidth: 12,
                 font: { family: "'Inter', sans-serif", weight: 600, size: 11 },
-                color: '#64748b',
+                color: textColor.value,
             },
         },
         tooltip: {
@@ -81,16 +87,16 @@ const chartOptions = computed(() => ({
             },
             ticks: {
                 font: { family: "'Inter', sans-serif", size: 10 },
-                color: '#64748b',
+                color: textColor.value,
             },
         },
         y: {
             grid: {
-                color: 'rgba(226, 232, 240, 0.6)',
+                color: gridColor.value,
             },
             ticks: {
                 font: { family: "'Inter', sans-serif", size: 10 },
-                color: '#64748b',
+                color: textColor.value,
             },
             max: props.maxVal,
             beginAtZero: true,

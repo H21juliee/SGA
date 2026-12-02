@@ -188,19 +188,13 @@ function removeCoordinator(level) {
 </script>
 
 <template>
-    <AppLayout title="Años y Secciones">
-        <div class="space-y-6 sm:space-y-8 max-w-7xl mx-auto pb-10">
-            <!-- Header Section -->
-            <div class="flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between animate-fade-in-up">
-                <div>
-                    <h2 class="text-3xl font-extrabold text-slate-800">
-                        Años y <span class="gradient-text">Secciones</span>
-                    </h2>
-                    <p class="text-slate-400 font-medium mt-1 text-sm">
-                        Estructura académica de 1° a 5° año, asignación de coordinadores y secciones
-                    </p>
-                </div>
-                
+    <AppLayout
+        title="Años y Secciones"
+        subtitle="Estructura académica de 1° a 5° año, asignación de coordinadores y secciones"
+    >
+        <div class="space-y-6 max-w-7xl mx-auto pb-10">
+            <!-- Filter Row -->
+            <div class="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-end">
                 <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
                     <!-- Selector de Período Escolar -->
                     <div class="relative flex-1 sm:min-w-[220px]">
