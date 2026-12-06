@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\GradeLevel;
 use App\Models\User;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
         }
 
         $users = User::query()
-            ->with('roles')
+            ->with(['roles', 'teacherGradeLevels:id,name'])
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -90,10 +91,12 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
             ->withQueryString();
 
         $roles = Role::orderBy('name')->get();
+        $gradeLevels = GradeLevel::orderBy('order_num')->get(['id', 'name']);
 
         return Inertia::render('Admin/Users/Index', [
             'users' => $users,
             'roles' => $roles,
+            'gradeLevels' => $gradeLevels,
             'filters' => [
                 'search'    => $search,
                 'role'      => $roleFilter,
@@ -156,6 +159,15 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
             'roles.*.not_in'      => 'El rol SuperAdmin es exclusivo y no puede asignarse desde este formulario.',
         ];
 
+        $isTeacherRole = in_array('Docente', (array) $request->input('roles', []), true);
+        $rules['teacher_grade_level_ids'] = $isTeacherRole
+            ? ['required', 'array', 'min:1']
+            : ['nullable', 'array'];
+        $rules['teacher_grade_level_ids.*'] = ['integer', 'exists:grade_levels,id'];
+
+        $messages['teacher_grade_level_ids.required'] = 'Debe asignar al menos un año académico al docente.';
+        $messages['teacher_grade_level_ids.min'] = 'Debe asignar al menos un año académico al docente.';
+
         $securityEnabled = config('app.security_questions_enabled', false);
 
         if (!$securityEnabled) {
@@ -189,6 +201,9 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
         ]);
 
         $user->syncRoles($validated['roles']);
+        $user->teacherGradeLevels()->sync(
+            $isTeacherRole ? array_map('intval', $validated['teacher_grade_level_ids'] ?? []) : []
+        );
 
         $this->auditLog('usuarios', 'created', "Creó al usuario {$user->name} ({$user->email})", $user);
 
@@ -248,6 +263,15 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
             'roles.*.not_in'      => 'El rol SuperAdmin es exclusivo y no puede asignarse desde este formulario.',
         ];
 
+        $isTeacherRole = in_array('Docente', (array) $request->input('roles', []), true);
+        $rules['teacher_grade_level_ids'] = $isTeacherRole
+            ? ['required', 'array', 'min:1']
+            : ['nullable', 'array'];
+        $rules['teacher_grade_level_ids.*'] = ['integer', 'exists:grade_levels,id'];
+
+        $messages['teacher_grade_level_ids.required'] = 'Debe asignar al menos un año académico al docente.';
+        $messages['teacher_grade_level_ids.min'] = 'Debe asignar al menos un año académico al docente.';
+
         $securityEnabled = config('app.security_questions_enabled', false);
 
         if (!$securityEnabled) {
@@ -282,6 +306,9 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
         }
 
         $user->syncRoles($rolesToSync);
+        $user->teacherGradeLevels()->sync(
+            $isTeacherRole ? array_map('intval', $validated['teacher_grade_level_ids'] ?? []) : []
+        );
 
         $diff = $this->diffProperties($before, $user->only(['name', 'first_name', 'last_name', 'email', 'cedula', 'phone', 'is_active']));
         $this->auditLog('usuarios', 'updated', "Editó al usuario {$user->name}", $user, $diff);

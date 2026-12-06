@@ -11,6 +11,7 @@ class AttendanceLock extends Model
         'section_id',
         'date',
         'user_id',
+        'notes',
     ];
 
     protected $casts = [

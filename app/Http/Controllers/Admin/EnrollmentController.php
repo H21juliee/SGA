@@ -6,10 +6,13 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Enrollment;
+use App\Models\GradeLevel;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Student;
+use App\Services\Enrollments\AutoEnrollStudentsService;
 use App\Traits\LogsActivity;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -21,7 +24,7 @@ class EnrollmentController extends Controller implements \Illuminate\Routing\Con
     {
         return [
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.view', only: ['index', 'show']),
-        new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.create', only: ['store']),
+        new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.create', only: ['store', 'autoPreview', 'autoCommit']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.edit', only: ['update']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.delete', only: ['destroy']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.update_status', only: ['updateStatus']),
@@ -103,6 +106,69 @@ class EnrollmentController extends Controller implements \Illuminate\Routing\Con
                 'grade_level_id' => $gradeLevelId,
                 'section_id' => $sectionId,
             ],
+        ]);
+    }
+
+    public function autoPreview(Request $request, AutoEnrollStudentsService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'grade_level_id'        => ['required', 'integer', 'exists:grade_levels,id'],
+            'keep_previous_section' => ['nullable', 'boolean'],
+        ]);
+
+        $activeYear = SchoolYear::active()->first();
+        if (!$activeYear) {
+            return response()->json(['message' => 'No hay un año escolar activo.'], 422);
+        }
+
+        $user = $request->user();
+        if ($user && $user->isYearCoordinatorOnly()) {
+            $allowed = in_array((int) $validated['grade_level_id'], $user->coordinatedGradeLevelIds($activeYear->id), true);
+            if (!$allowed) {
+                return response()->json(['message' => 'No tiene permisos de coordinación para este año académico.'], 403);
+            }
+        }
+
+        $gradeLevel = GradeLevel::findOrFail($validated['grade_level_id']);
+        $preview = $service->preview(
+            $activeYear,
+            $gradeLevel,
+            (bool) ($validated['keep_previous_section'] ?? true)
+        );
+
+        return response()->json($preview);
+    }
+
+    public function autoCommit(Request $request, AutoEnrollStudentsService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'assignments'              => ['required', 'array', 'min:1'],
+            'assignments.*.student_id' => ['required', 'integer', 'exists:students,id'],
+            'assignments.*.section_id' => ['required', 'integer', 'exists:sections,id'],
+        ], [
+            'assignments.required' => 'No hay asignaciones seleccionadas para matricular.',
+            'assignments.min'      => 'Debe haber al menos un estudiante asignado.',
+        ]);
+
+        $activeYear = SchoolYear::active()->first();
+        if (!$activeYear) {
+            return response()->json(['message' => 'No hay un año escolar activo.'], 422);
+        }
+
+        $result = $service->commit($activeYear, $request->user(), $validated['assignments']);
+
+        if ($result['enrolled_count'] > 0) {
+            $this->auditLog(
+                'matriculacion',
+                'created',
+                "Matriculó automáticamente a {$result['enrolled_count']} estudiante(s) en el año {$activeYear->name}"
+            );
+        }
+
+        return response()->json([
+            'message'        => "Se matricularon {$result['enrolled_count']} estudiante(s) correctamente.",
+            'enrolled_count' => $result['enrolled_count'],
+            'skipped'        => $result['skipped'],
         ]);
     }
 

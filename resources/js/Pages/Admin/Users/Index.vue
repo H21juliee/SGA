@@ -8,6 +8,7 @@ import Swal from 'sweetalert2'
 const props = defineProps({
     users: Object,
     roles: Array,
+    gradeLevels: { type: Array, default: () => [] },
     filters: Object,
 })
 
@@ -257,8 +258,11 @@ const form = useForm({
     phone: '',
     password: '',
     roles: [],
+    teacher_grade_level_ids: [],
     is_active: true,
 })
+
+const hasTeacherRoleSelected = computed(() => form.roles.includes('Docente'))
 
 function resetUserForm() {
     form.first_name = ''
@@ -268,6 +272,7 @@ function resetUserForm() {
     form.phone = ''
     form.password = ''
     form.roles = []
+    form.teacher_grade_level_ids = []
     form.is_active = true
     docType.value = 'V'
     docNumber.value = ''
@@ -297,6 +302,7 @@ function openEditModal(user) {
     form.phone = user.phone || ''
     form.password = ''
     form.roles = user.roles.map(r => r.name).filter(name => name !== 'SuperAdmin')
+    form.teacher_grade_level_ids = (user.teacher_grade_levels || []).map(g => Number(g.id))
     form.is_active = user.is_active === 1 || user.is_active === true
 
     showModal.value = true
@@ -331,6 +337,10 @@ function validateClientForm() {
     }
     if (!isEditingTargetSuperAdmin.value && form.roles.length === 0) {
         form.setError('roles', 'Debe seleccionar al menos un rol para el usuario.')
+        valid = false
+    }
+    if (hasTeacherRoleSelected.value && form.teacher_grade_level_ids.length === 0) {
+        form.setError('teacher_grade_level_ids', 'Debe asignar al menos un año académico al docente.')
         valid = false
     }
 
@@ -520,7 +530,7 @@ function transferSuperAdmin(user) {
                 <div
                     v-for="user in users.data"
                     :key="user.id"
-                    class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:border-slate-300"
+                    class="bg-white p-2 sm:p-2 rounded-2xl shadow-sm border-2 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:border-slate-300"
                     :class="!user.is_active ? 'opacity-75 bg-slate-50/60 border-slate-200/70' : 'border-slate-100'"
                 >
                     <!-- Info Principal -->
@@ -804,6 +814,29 @@ function transferSuperAdmin(user) {
                                 </label>
                             </div>
                             <p v-if="form.errors.roles" class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.roles }}</p>
+                        </div>
+
+                        <!-- Años Académicos Permitidos (solo si tiene rol Docente) -->
+                        <div v-if="hasTeacherRoleSelected" class="space-y-2 md:col-span-2">
+                            <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                                Años Académicos Asignados al Docente <span class="text-rose-500">*</span>
+                            </label>
+                            <p class="text-[11px] text-slate-500 ml-1">
+                                Solo podrá recibir carga académica en los años marcados. Quitar un año conserva su historial sin borrar registros previos.
+                            </p>
+                            <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 shadow-sm">
+                                <label v-for="gl in gradeLevels" :key="gl.id" class="flex items-center gap-2.5 cursor-pointer group p-2 rounded-xl hover:bg-slate-100 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        :value="Number(gl.id)"
+                                        v-model="form.teacher_grade_level_ids"
+                                        @change="form.clearErrors('teacher_grade_level_ids')"
+                                        class="rounded accent-primary-600 w-4 h-4 cursor-pointer"
+                                    >
+                                    <span class="text-sm font-bold text-slate-700 group-hover:text-primary-700 transition-colors">{{ gl.name }}</span>
+                                </label>
+                            </div>
+                            <p v-if="form.errors.teacher_grade_level_ids" class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.teacher_grade_level_ids }}</p>
                         </div>
 
                         <!-- Aviso de Contraseña Temporal Automática (Opción A) -->

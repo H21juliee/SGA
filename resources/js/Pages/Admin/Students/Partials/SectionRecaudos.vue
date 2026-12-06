@@ -26,18 +26,26 @@ const DEFAULT_DOCUMENTS = [
     {
         code: 'student_photos',
         name: 'Fotos Tipo Carnet del Alumno',
-        description: 'Cuatro (4) fotografías recientes en fondo blanco',
+        description: 'Dos (2) fotografías recientes en fondo blanco',
         target: 'ESTUDIANTE',
         is_mandatory: true,
         icon: 'fa-camera',
     },
     {
         code: 'academic_certificate',
-        name: 'Boleta de Promoción / Notas Certificadas',
-        description: 'Certificación de calificaciones del año o grado anterior',
+        name: 'Boleta de Promoción / Notas Certificadas / Boletín',
+        description: 'Boleta (NI 1er Año), Notas Certificadas (NI 2do–5to) o Boletín (Regulares 2do–5to)',
         target: 'ESTUDIANTE',
         is_mandatory: true,
         icon: 'fa-graduation-cap',
+    },
+    {
+        code: 'sige_history',
+        name: 'Historial SIGE',
+        description: 'Registro de historial académico del Sistema de Gestión Escolar',
+        target: 'ESTUDIANTE',
+        is_mandatory: false,
+        icon: 'fa-database',
     },
     {
         code: 'conduct_withdrawal_letter',
@@ -91,10 +99,18 @@ const DEFAULT_DOCUMENTS = [
     {
         code: 'legal_guardianship_document',
         name: 'Documento de Tutela / Custodia Legal',
-        description: 'Poder notariado o acta CPNNA si no es padre/madre',
+        description: 'Poder notariado, medida de protección o autorización si no es padre/madre',
         target: 'REPRESENTANTE',
         is_mandatory: false,
         icon: 'fa-gavel',
+    },
+    {
+        code: 'coexistence_agreements',
+        name: 'Acuerdos de Convivencia',
+        description: 'Acta firmada de compromiso y normas de convivencia institucional',
+        target: 'REPRESENTANTE',
+        is_mandatory: true,
+        icon: 'fa-handshake',
     },
 ]
 

@@ -9,21 +9,39 @@ const props = defineProps({
     subject: Object,
     lapse: Object,
     enrollments: Array,
+    isCreationGroup: { type: Boolean, default: false },
 })
 
 const searchQuery = ref('')
 const sortOrder = ref('name')
 const debounceTimers = {}
 
+function normalizeScore(rawScore) {
+    if (rawScore === null || rawScore === undefined || rawScore === '') return null
+    const parsed = parseInt(rawScore, 10)
+    return isNaN(parsed) ? null : parsed
+}
+
+function scoreToLiteral(rawScore) {
+    const s = parseInt(rawScore, 10)
+    if (isNaN(s)) return '—'
+    if (s >= 19) return 'A'
+    if (s >= 16) return 'B'
+    if (s >= 13) return 'C'
+    if (s >= 10) return 'D'
+    return 'E'
+}
+
 // Initialize local state for immediate visual feedback
 const localRows = ref(
     props.enrollments.map(enrollment => {
         const grade = enrollment.grades?.[0]
-        const scoreVal = grade?.score ?? null
+        const scoreVal = normalizeScore(grade?.score)
         return {
             enrollment_id: enrollment.id,
             student_name: `${enrollment.student.last_name}, ${enrollment.student.first_name}`,
             cedula: enrollment.student.cedula,
+            section_name: enrollment.section?.name ?? null,
             score: scoreVal,
             saving: false,
             saved: false,
@@ -38,7 +56,7 @@ watch(() => props.enrollments, (newVal) => {
         const grade = enrollment.grades?.[0]
         const local = localRows.value.find(r => r.enrollment_id === enrollment.id)
         if (local && !local.saving && !debounceTimers[local.enrollment_id]) {
-            const scoreVal = grade?.score ?? null
+            const scoreVal = normalizeScore(grade?.score)
             local.score = scoreVal
             local.lastSavedScore = scoreVal
         }
@@ -125,16 +143,14 @@ function onInput(row) {
 
 function onBlurOrChange(row) {
     if (!props.lapse.is_open) return
-    if (props.subject.grading_type !== 'qualitative') {
-        if (row.score !== null && row.score !== '') {
-            let s = parseInt(row.score)
-            if (!isNaN(s)) {
-                if (s > 20) s = 20
-                if (s < 1) s = 1
-                row.score = s
-            } else {
-                row.score = null
-            }
+    if (row.score !== null && row.score !== '') {
+        let s = parseInt(row.score)
+        if (!isNaN(s)) {
+            if (s > 20) s = 20
+            if (s < 1) s = 1
+            row.score = s
+        } else {
+            row.score = null
         }
     }
     triggerSave(row, true)
@@ -162,19 +178,15 @@ function triggerSave(row, immediate = false) {
 function saveToServer(row) {
     let scoreToSend = row.score
 
-    if (props.subject.grading_type !== 'qualitative') {
-        if (row.score !== null && row.score !== '') {
-            let s = parseInt(row.score)
-            if (isNaN(s)) return
-            if (s > 20) s = 20
-            if (s < 1) s = 1
-            row.score = s
-            scoreToSend = s
-        } else {
-            return
-        }
+    if (row.score !== null && row.score !== '') {
+        let s = parseInt(row.score)
+        if (isNaN(s)) return
+        if (s > 20) s = 20
+        if (s < 1) s = 1
+        row.score = s
+        scoreToSend = s
     } else {
-        if (!scoreToSend) return
+        return
     }
 
     // Skip redundant network call if score has already been saved
@@ -330,7 +342,12 @@ function saveToServer(row) {
                             {{ idx + 1 }}
                         </div>
                         <div class="min-w-0">
-                            <h3 class="text-sm font-bold text-main truncate">{{ row.student_name }}</h3>
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-sm font-bold text-main truncate">{{ row.student_name }}</h3>
+                                <span v-if="isCreationGroup && row.section_name" class="px-1.5 py-0.5 rounded bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-[10px] font-black text-muted shrink-0">
+                                    Sec. {{ row.section_name }}
+                                </span>
+                            </div>
                             <p class="text-xs font-medium text-muted mt-0.5 flex items-center gap-1.5">
                                 <i class="fas fa-id-card opacity-60"></i> {{ row.cedula || 'Sin Cédula' }}
                             </p>
@@ -347,66 +364,51 @@ function saveToServer(row) {
                             <i v-else-if="row.hasError" class="fas fa-exclamation-circle text-[var(--status-danger)] text-sm animate-pulse" :title="row.errorMessage || 'Error al guardar'"></i>
                         </div>
 
-                        <template v-if="subject.grading_type !== 'qualitative'">
-                            <!-- Decrement -->
-                            <button 
-                                @click="decrementScore(row)"
-                                :disabled="!lapse.is_open || !$can('grades.edit')"
-                                class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                <i class="fas fa-minus" :class="getIconColor(row.score)"></i>
-                            </button>
+                        <!-- Decrement -->
+                        <button 
+                            @click="decrementScore(row)"
+                            :disabled="!lapse.is_open || !$can('grades.edit')"
+                            class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                            <i class="fas fa-minus" :class="getIconColor(row.score)"></i>
+                        </button>
 
-                            <!-- Input Note -->
-                            <div class="relative w-16 h-11">
-                                <input 
-                                    v-model="row.score"
-                                    @input="onInput(row)"
-                                    @change="onBlurOrChange(row)"
-                                    @blur="onBlurOrChange(row)"
-                                    @keyup.enter="onBlurOrChange(row)"
-                                    :disabled="!lapse.is_open || !$can('grades.edit')"
-                                    type="number" 
-                                    min="1" 
-                                    max="20"
-                                    class="w-full h-full border rounded-xl text-center text-base font-extrabold tabular-nums focus:ring-0 outline-none transition-all disabled:opacity-60"
-                                    :class="row.hasError 
-                                        ? 'border-[#DC3545] bg-[var(--status-danger-soft)] text-[var(--status-danger)]' 
-                                        : 'bg-[var(--ui-bg-surface)] border-[var(--ui-border)] text-main focus:border-[#003399] dark:focus:border-[#7BA8FF]'"
-                                    placeholder="--"
-                                >
-                            </div>
-
-                            <!-- Increment -->
-                            <button 
-                                @click="incrementScore(row)"
+                        <!-- Input Note -->
+                        <div class="relative w-16 h-11">
+                            <input 
+                                v-model="row.score"
+                                @input="onInput(row)"
+                                @change="onBlurOrChange(row)"
+                                @blur="onBlurOrChange(row)"
+                                @keyup.enter="onBlurOrChange(row)"
                                 :disabled="!lapse.is_open || !$can('grades.edit')"
-                                class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                type="number" 
+                                min="1" 
+                                max="20"
+                                class="w-full h-full border rounded-xl text-center text-base font-extrabold tabular-nums focus:ring-0 outline-none transition-all disabled:opacity-60"
+                                :class="row.hasError 
+                                    ? 'border-[#DC3545] bg-[var(--status-danger-soft)] text-[var(--status-danger)]' 
+                                    : 'bg-[var(--ui-bg-surface)] border-[var(--ui-border)] text-main focus:border-[#003399] dark:focus:border-[#7BA8FF]'"
+                                placeholder="--"
                             >
-                                <i class="fas fa-plus" :class="getIconColor(row.score)"></i>
-                            </button>
-                        </template>
-                        <template v-else>
-                            <div class="relative w-24 h-11">
-                                <select 
-                                    v-model="row.score"
-                                    @change="onBlurOrChange(row)"
-                                    :disabled="!lapse.is_open || !$can('grades.edit')"
-                                    class="w-full h-full border rounded-xl text-center text-base font-extrabold focus:ring-0 outline-none transition-all disabled:opacity-60 appearance-none px-2"
-                                    :class="row.hasError 
-                                        ? 'border-[#DC3545] bg-[var(--status-danger-soft)] text-[var(--status-danger)]' 
-                                        : 'bg-[var(--ui-bg-surface)] border-[var(--ui-border)] text-main focus:border-[#003399] dark:focus:border-[#7BA8FF]'"
-                                >
-                                    <option :value="null">--</option>
-                                    <option value="20.00">A</option>
-                                    <option value="16.00">B</option>
-                                    <option value="12.00">C</option>
-                                    <option value="10.00">D</option>
-                                    <option value="5.00">E</option>
-                                </select>
-                                <i class="fas fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
-                            </div>
-                        </template>
+                        </div>
+
+                        <!-- Increment -->
+                        <button 
+                            @click="incrementScore(row)"
+                            :disabled="!lapse.is_open || !$can('grades.edit')"
+                            class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                            <i class="fas fa-plus" :class="getIconColor(row.score)"></i>
+                        </button>
+
+                        <span
+                            v-if="subject.grading_type === 'qualitative'"
+                            class="w-9 h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center text-sm font-black shrink-0"
+                            title="Literal equivalente (A-E)"
+                        >
+                            {{ scoreToLiteral(row.score) }}
+                        </span>
                     </div>
                 </div>
             </div>

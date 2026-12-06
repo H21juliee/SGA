@@ -13,8 +13,25 @@ use Inertia\Inertia;
 
 class ReportController extends Controller
 {
+    private function authorizeCoordinatorSection(Request $request, Section $section): void
+    {
+        $user = $request->user();
+        if ($user && $user->isYearCoordinatorOnly()) {
+            $allowedIds = $user->coordinatedGradeLevelIds((int) $section->school_year_id);
+            if (!in_array((int) $section->grade_level_id, $allowedIds, true)) {
+                abort(403, 'No tienes permiso para acceder a documentos de este año académico.');
+            }
+        }
+    }
+
     public function index(Request $request)
     {
+        $user = $request->user();
+        abort_unless(
+            $user && $user->hasAnyPermission(['reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines', 'reports.generate']),
+            403
+        );
+
         $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
         $selectedYearId = $request->input('school_year_id') 
             ?? SchoolYear::active()->value('id') 
@@ -29,7 +46,15 @@ class ReportController extends Controller
         $levels = [];
 
         if ($selectedYear) {
-            $levels = \App\Models\GradeLevel::orderBy('order_num')->get();
+            $isYearCoord = $user->isYearCoordinatorOnly();
+            $allowedGradeIds = $isYearCoord
+                ? $user->coordinatedGradeLevelIds((int) $selectedYear->id)
+                : null;
+
+            $levels = \App\Models\GradeLevel::query()
+                ->when($isYearCoord, fn ($q) => $q->whereIn('id', $allowedGradeIds))
+                ->orderBy('order_num')
+                ->get();
 
             $sectionsQuery = Section::where('school_year_id', $selectedYear->id)
                 ->with('gradeLevel')
@@ -38,6 +63,10 @@ class ReportController extends Controller
                 ->orderBy('grade_levels.order_num')
                 ->orderBy('sections.name');
 
+            if ($isYearCoord) {
+                $sectionsQuery->whereIn('sections.grade_level_id', $allowedGradeIds);
+            }
+
             if ($gradeLevelId) {
                 $sectionsQuery->where('grade_level_id', $gradeLevelId);
             }
@@ -45,6 +74,10 @@ class ReportController extends Controller
             $sections = $sectionsQuery->get();
 
             if ($sectionId) {
+                abort_unless($user->can('reports.boletines'), 403);
+                $targetSection = Section::findOrFail($sectionId);
+                $this->authorizeCoordinatorSection($request, $targetSection);
+
                 $enrollments = Enrollment::where('section_id', $sectionId)
                     ->with('student')
                     ->get();
@@ -69,12 +102,13 @@ class ReportController extends Controller
     /**
      * Generate PDF with list of students for a given year and section.
      */
-    public function printStudents($yearId, $sectionId)
+    public function printStudents(Request $request, $yearId, $sectionId)
     {
-        Gate::authorize('reports.generate');
+        abort_unless($request->user()?->hasAnyPermission(['reports.students_list', 'reports.generate']), 403);
 
         $year = SchoolYear::findOrFail($yearId);
-        $section = Section::findOrFail($sectionId);
+        $section = Section::with('gradeLevel')->findOrFail($sectionId);
+        $this->authorizeCoordinatorSection($request, $section);
 
         // Obtener los estudiantes inscritos en la sección mediante la tabla de matriculas (enrollments)
         $students = Enrollment::where('section_id', $sectionId)
@@ -95,39 +129,64 @@ class ReportController extends Controller
     }
 
     
-    public function printSabana($sectionId, $lapseId)
+    public function printSabana(Request $request, $sectionId, $lapseId)
     {
-        Gate::authorize('reports.generate');
+        abort_unless($request->user()?->hasAnyPermission(['reports.sabanas', 'reports.generate']), 403);
 
-        $section = Section::with('gradeLevel.subjects', 'schoolYear')->findOrFail($sectionId);
+        $section = Section::with('gradeLevel.subjects', 'schoolYear.lapses')->findOrFail($sectionId);
+        $this->authorizeCoordinatorSection($request, $section);
         $lapse = \App\Models\Lapse::findOrFail($lapseId);
-        $subjects = $section->gradeLevel->subjects->sortBy('name');
+        $studyPlanId = $section->schoolYear?->study_plan_id;
+        $subjects = $section->gradeLevel->subjects
+            ->when($studyPlanId, fn ($col) => $col->where('study_plan_id', $studyPlanId))
+            ->sortBy([['sort_order', 'asc'], ['name', 'asc']])
+            ->values();
 
-        // Obtener los estudiantes inscritos en la sección mediante la tabla de matriculas (enrollments)
+        $relevantLapses = ($section->schoolYear?->lapses ?? collect([$lapse]))
+            ->where('number', '<=', $lapse->number)
+            ->sortBy('number')
+            ->values();
+        $relevantLapseIds = $relevantLapses->pluck('id')->toArray();
+
+        // Obtener los estudiantes inscritos en la sección (excluyendo retirados)
         $enrollments = Enrollment::where('section_id', $sectionId)
-            ->with(['student', 'grades' => function ($query) use ($lapseId) {
-                $query->where('lapse_id', $lapseId);
+            ->whereNotIn('status', [\App\Enums\EnrollmentStatus::WITHDRAWN])
+            ->with(['student', 'grades' => function ($query) use ($relevantLapseIds) {
+                $query->whereIn('lapse_id', $relevantLapseIds);
             }])
             ->get()
-            ->sortBy(function($enrollment) {
-                return $enrollment->student->cedula;
+            ->sortBy(function ($enrollment) {
+                $ced = trim((string) ($enrollment->student->cedula ?? ''));
+                if ($ced === '') {
+                    return [1, PHP_INT_MAX, ''];
+                }
+                $digits = preg_replace('/\D+/', '', $ced);
+                return [0, $digits !== '' ? (int) $digits : PHP_INT_MAX, $ced];
             })
             ->values();
 
-        $pdf = Pdf::loadView('pdf.sabana', [
-            'section' => $section,
-            'lapse' => $lapse,
-            'subjects' => $subjects,
-            'enrollments' => $enrollments,
-        ])->setPaper('letter', 'landscape');
+        $settings = \App\Models\SchoolSetting::allAsArray();
 
-        $fileName = sprintf('Sabana_%s_%s_Lapso%s.pdf', $section->gradeLevel->name, $section->name, $lapse->order_num);
+        $pdf = Pdf::loadView('pdf.sabana', [
+            'section'        => $section,
+            'lapse'          => $lapse,
+            'relevantLapses' => $relevantLapses,
+            'subjects'       => $subjects,
+            'enrollments'    => $enrollments,
+            'settings'       => $settings,
+        ])->setPaper('legal', 'landscape');
+
+        $safeYear = str_replace(['/', '\\', ' '], '-', $section->schoolYear?->name ?? '');
+        $safeGrade = str_replace(['/', '\\', ' '], '_', $section->gradeLevel?->name ?? '');
+        $safeSection = str_replace(['/', '\\', ' '], '_', $section->name ?? '');
+        $fileName = sprintf('Sabana_%s_%s_%s_Lapso%d.pdf', $safeYear, $safeGrade, $safeSection, $lapse->number);
+
         return $pdf->download($fileName);
     }
     
     public function downloadReportCard(Request $request, Enrollment $enrollment, CalculateAverageAction $calcAverage)
     {
-        Gate::authorize('reports.generate');
+        Gate::authorize('reports.boletines');
         $bulletinData = $this->getBulletinData($enrollment, $calcAverage);
         $settings = \App\Models\SchoolSetting::allAsArray();
 
@@ -141,7 +200,7 @@ class ReportController extends Controller
 
     public function downloadBatchReportCards(Request $request, Section $section, CalculateAverageAction $calcAverage)
     {
-        Gate::authorize('reports.generate');
+        Gate::authorize('reports.boletines');
         
         $enrollments = Enrollment::where('section_id', $section->id)
             ->whereNotIn('status', [\App\Enums\EnrollmentStatus::WITHDRAWN])
@@ -179,7 +238,11 @@ class ReportController extends Controller
         ]);
 
         $lapses   = $enrollment->schoolYear->lapses->sortBy('order_num')->values();
-        $subjects = $enrollment->section->gradeLevel->subjects->sortBy('name')->values();
+        $studyPlanId = $enrollment->schoolYear?->study_plan_id;
+        $subjects = $enrollment->section->gradeLevel->subjects
+            ->when($studyPlanId, fn ($col) => $col->where('study_plan_id', $studyPlanId))
+            ->sortBy([['sort_order', 'asc'], ['name', 'asc']])
+            ->values();
 
         // Separar materias numéricas de cualitativas
         $numericSubjects     = $subjects->filter(fn($s) => $s->grading_type !== 'qualitative');
@@ -217,14 +280,31 @@ class ReportController extends Controller
             ];
         }
 
-        // Notas cualitativas (solo la del último lapso o la única registrada)
+        // Notas cualitativas: promedia notas numéricas de los lapsos y convierte a literal A–E
         $qualitativeGrades = [];
         foreach ($qualitativeSubjects as $subject) {
-            $lastGrade = $enrollment->grades
+            $scores = $enrollment->grades
                 ->where('subject_id', $subject->id)
-                ->sortByDesc('lapse_id')
-                ->first();
-            $qualitativeGrades[$subject->id] = $lastGrade?->score ?? '—';
+                ->pluck('score')
+                ->filter(fn ($s) => $s !== null && is_numeric($s))
+                ->map(fn ($s) => (float) $s);
+
+            if ($scores->isNotEmpty()) {
+                $avg = (int) round($scores->avg());
+                $qualitativeGrades[$subject->id] = match (true) {
+                    $avg >= 19 => 'A',
+                    $avg >= 16 => 'B',
+                    $avg >= 13 => 'C',
+                    $avg >= 10 => 'D',
+                    default    => 'E',
+                };
+            } else {
+                $lastGrade = $enrollment->grades
+                    ->where('subject_id', $subject->id)
+                    ->sortByDesc('lapse_id')
+                    ->first();
+                $qualitativeGrades[$subject->id] = $lastGrade?->score ?? '—';
+            }
         }
 
         // Inasistencias totales (lapses no tienen rango de fechas definido)

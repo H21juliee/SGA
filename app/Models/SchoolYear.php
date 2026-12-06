@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SchoolYear extends Model
@@ -13,6 +14,7 @@ class SchoolYear extends Model
         'end_date',
         'is_active',
         'is_closed',
+        'study_plan_id',
     ];
 
     protected $casts = [
@@ -23,6 +25,11 @@ class SchoolYear extends Model
     ];
 
     /* ---- Relations ---- */
+
+    public function studyPlan(): BelongsTo
+    {
+        return $this->belongsTo(StudyPlan::class);
+    }
 
     public function lapses(): HasMany
     {

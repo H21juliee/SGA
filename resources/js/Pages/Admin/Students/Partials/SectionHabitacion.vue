@@ -23,36 +23,60 @@ const housingConditions = ['Excelente', 'Buena', 'Regular', 'Mala']
         <!-- Tipo, Tenencia y Estado -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div class="space-y-1.5">
-                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">Tipo de Vivienda</label>
+                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                    Tipo de Vivienda <span class="text-red-500">*</span>
+                </label>
                 <select
                     v-model="form.profile.housing_type"
-                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    @change="form.clearErrors?.('profile.housing_type')"
+                    class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    :class="form.errors?.['profile.housing_type'] ? 'border-red-300' : 'border-slate-200'"
+                    required
                 >
                     <option value="">Seleccione tipo...</option>
                     <option v-for="t in housingTypes" :key="t" :value="t">{{ t }}</option>
                 </select>
+                <p v-if="form.errors?.['profile.housing_type']" class="text-xs text-red-500 font-bold ml-1">
+                    {{ form.errors['profile.housing_type'] }}
+                </p>
             </div>
 
             <div class="space-y-1.5">
-                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">Tenencia de la Vivienda</label>
+                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                    Tenencia de la Vivienda <span class="text-red-500">*</span>
+                </label>
                 <select
                     v-model="form.profile.housing_tenure"
-                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    @change="form.clearErrors?.('profile.housing_tenure')"
+                    class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    :class="form.errors?.['profile.housing_tenure'] ? 'border-red-300' : 'border-slate-200'"
+                    required
                 >
                     <option value="">Seleccione tenencia...</option>
                     <option v-for="t in housingTenures" :key="t" :value="t">{{ t }}</option>
                 </select>
+                <p v-if="form.errors?.['profile.housing_tenure']" class="text-xs text-red-500 font-bold ml-1">
+                    {{ form.errors['profile.housing_tenure'] }}
+                </p>
             </div>
 
             <div class="space-y-1.5">
-                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">Estado de la Vivienda</label>
+                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                    Estado de la Vivienda <span class="text-red-500">*</span>
+                </label>
                 <select
                     v-model="form.profile.housing_condition"
-                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    @change="form.clearErrors?.('profile.housing_condition')"
+                    class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    :class="form.errors?.['profile.housing_condition'] ? 'border-red-300' : 'border-slate-200'"
+                    required
                 >
                     <option value="">Seleccione estado...</option>
                     <option v-for="c in housingConditions" :key="c" :value="c">{{ c }}</option>
                 </select>
+                <p v-if="form.errors?.['profile.housing_condition']" class="text-xs text-red-500 font-bold ml-1">
+                    {{ form.errors['profile.housing_condition'] }}
+                </p>
             </div>
         </div>
 

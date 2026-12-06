@@ -12,6 +12,7 @@ use App\Models\Lapse;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Services\Attendance\AttendanceCoordinationService;
 use App\Traits\ValidatesTeacherLoad;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -34,9 +35,9 @@ class AttendanceController extends Controller
 
         if (!$selectedYear) {
             return Inertia::render('Attendance/Index', [
-                'sections' => [], 
-                'activeYear' => null,
-                'schoolYears' => $schoolYears
+                'sections'    => [],
+                'activeYear'  => null,
+                'schoolYears' => $schoolYears,
             ]);
         }
 
@@ -45,32 +46,98 @@ class AttendanceController extends Controller
                 ->where('school_year_id', $selectedYear->id)
                 ->with(['section.gradeLevel', 'subject'])
                 ->get();
-            
-            // Transformar para que la vista lo entienda fácil
+
             $sections = $loads->map(fn($l) => [
-                'id' => $l->section_id,
-                'name' => $l->section->name,
+                'id'          => $l->section_id,
+                'name'        => $l->section->name,
                 'grade_level' => $l->section->gradeLevel,
-                'subject' => $l->subject
+                'subject'     => $l->subject,
             ]);
         } else {
-            // Admin ve todo, agrupado por seccion-materia
             $sections = AcademicLoad::where('school_year_id', $selectedYear->id)
                 ->with(['section.gradeLevel', 'subject'])
                 ->get()
                 ->map(fn($l) => [
-                    'id' => $l->section_id,
-                    'name' => $l->section->name,
+                    'id'          => $l->section_id,
+                    'name'        => $l->section->name,
                     'grade_level' => $l->section->gradeLevel,
-                    'subject' => $l->subject
+                    'subject'     => $l->subject,
                 ]);
         }
 
         return Inertia::render('Attendance/Index', [
-            'sections' => $sections,
-            'activeYear' => $selectedYear,
+            'sections'    => $sections,
+            'activeYear'  => $selectedYear,
             'schoolYears' => $schoolYears,
         ]);
+    }
+
+    public function coordination(Request $request, AttendanceCoordinationService $coordinationService)
+    {
+        $user = $request->user();
+        $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
+
+        $selectedYearId = $request->input('school_year_id');
+        $selectedYear = $selectedYearId
+            ? SchoolYear::with('lapses')->findOrFail($selectedYearId)
+            : SchoolYear::active()->with('lapses')->first();
+
+        if (!$selectedYear) {
+            return Inertia::render('Attendance/Coordination', [
+                'activeYear'       => null,
+                'schoolYears'      => $schoolYears,
+                'coordinationData' => null,
+            ]);
+        }
+
+        $mode = $request->input('mode') === 'lapse' ? 'lapse' : 'daily';
+
+        $coordinationData = $mode === 'lapse'
+            ? $coordinationService->buildLapseSummary($user, $selectedYear, [
+                'lapse_id'       => $request->input('lapse_id'),
+                'grade_level_id' => $request->input('grade_level_id'),
+                'section_id'     => $request->input('section_id'),
+            ])
+            : array_merge(['mode' => 'daily'], $coordinationService->build($user, $selectedYear, [
+                'date'           => $request->input('date'),
+                'grade_level_id' => $request->input('grade_level_id'),
+                'section_id'     => $request->input('section_id'),
+            ]));
+
+        return Inertia::render('Attendance/Coordination', [
+            'activeYear'       => $selectedYear,
+            'schoolYears'      => $schoolYears,
+            'coordinationData' => $coordinationData,
+        ]);
+    }
+
+    public function coordinationSubjectDetail(Request $request, AttendanceCoordinationService $coordinationService)
+    {
+        $user = $request->user();
+        if (!$user->can('attendance.coordinate')) {
+            abort(403, 'Acceso restringido a Coordinación y Administración.');
+        }
+
+        $validated = $request->validate([
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'lapse_id'   => ['required', 'integer', 'exists:lapses,id'],
+        ]);
+
+        $section = Section::findOrFail($validated['section_id']);
+        if ($user->isYearCoordinatorOnly()) {
+            $allowed = in_array((int) $section->grade_level_id, $user->coordinatedGradeLevelIds($section->school_year_id), true);
+            if (!$allowed) {
+                abort(403, 'No tiene permisos de coordinación para esta sección.');
+            }
+        }
+
+        $subject = Subject::findOrFail($validated['subject_id']);
+        $lapse = Lapse::findOrFail($validated['lapse_id']);
+
+        return response()->json(
+            $coordinationService->getSubjectLapseDetail($section, $subject, $lapse)
+        );
     }
 
     public function datagrid(Request $request, Section $section)
@@ -86,11 +153,11 @@ class AttendanceController extends Controller
 
         $manualLock = AttendanceLock::where('subject_id', $subjectId)
             ->where('section_id', $section->id)
-            ->where('date', $date)
-            ->exists();
+            ->whereDate('date', $date)
+            ->first();
 
         // Bloqueado si hay cierre manual O si no hay lapso abierto
-        $isLocked = $manualLock || !$activeLapse;
+        $isLocked = (bool) $manualLock || !$activeLapse;
 
         $enrollments = Enrollment::where('section_id', $section->id)
             ->where('school_year_id', $section->school_year_id)
@@ -103,12 +170,14 @@ class AttendanceController extends Controller
             ->sortBy('student.last_name');
 
         return Inertia::render('Attendance/DataGrid', [
-            'section' => $section->load('gradeLevel'),
-            'subject' => $subject,
-            'date' => $date,
-            'lapse' => $activeLapse,
-            'enrollments' => $enrollments->values(),
-            'isLocked' => $isLocked,
+            'section'        => $section->load('gradeLevel'),
+            'subject'        => $subject,
+            'date'           => $date,
+            'lapse'          => $activeLapse,
+            'enrollments'    => $enrollments->values(),
+            'isLocked'       => $isLocked,
+            'isManualLocked' => (bool) $manualLock,
+            'lockNotes'      => $manualLock?->notes,
         ]);
     }
 
@@ -148,24 +217,75 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function lock(Request $request)
+    public function lock(Request $request, RecordAttendanceAction $action)
     {
         $data = $request->validate([
             'subject_id' => ['required', 'exists:subjects,id'],
             'section_id' => ['required', 'exists:sections,id'],
             'date' => ['required', 'date'],
+            'session_note' => ['nullable', 'string', 'max:500'],
+            'changes' => ['nullable', 'array'],
+            'changes.*.enrollment_id' => ['required_with:changes', 'integer', 'exists:enrollments,id'],
+            'changes.*.subject_id' => ['required_with:changes', 'integer', 'exists:subjects,id'],
+            'changes.*.date' => ['required_with:changes', 'date'],
+            'changes.*.status' => ['required_with:changes', 'string'],
+            'changes.*.lapse_id' => ['required_with:changes', 'integer', 'exists:lapses,id'],
+            'changes.*.notes' => ['nullable', 'string', 'max:255'],
         ]);
 
         $this->authorizeLoad($data['section_id'], $data['subject_id']);
 
-        AttendanceLock::create([
-            'subject_id' => $data['subject_id'],
-            'section_id' => $data['section_id'],
-            'date' => $data['date'],
-            'user_id' => $request->user()->id,
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($data, $request, $action): void {
+            if (!empty($data['changes'])) {
+                foreach ($data['changes'] as $change) {
+                    $action->execute(AttendanceDTO::fromArray($change));
+                }
+            }
+
+            AttendanceLock::updateOrCreate(
+                [
+                    'subject_id' => $data['subject_id'],
+                    'section_id' => $data['section_id'],
+                    'date' => $data['date'],
+                ],
+                [
+                    'user_id' => $request->user()->id,
+                    'notes' => !empty(trim((string) ($data['session_note'] ?? '')))
+                        ? trim((string) $data['session_note'])
+                        : null,
+                ]
+            );
+        });
 
         return back()->with('success', 'Asistencia finalizada y bloqueada correctamente.');
+    }
+
+    public function unlock(Request $request)
+    {
+        if (!$request->user()->can('attendance.coordinate')) {
+            abort(403, 'Acceso restringido a Coordinación y Administración.');
+        }
+
+        $data = $request->validate([
+            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
+            'section_id' => ['required', 'integer', 'exists:sections,id'],
+            'date'       => ['required', 'date'],
+        ]);
+
+        $section = Section::findOrFail($data['section_id']);
+        if ($request->user()->isYearCoordinatorOnly()) {
+            $allowed = in_array((int) $section->grade_level_id, $request->user()->coordinatedGradeLevelIds($section->school_year_id), true);
+            if (!$allowed) {
+                abort(403, 'No tiene permisos de coordinación para esta sección.');
+            }
+        }
+
+        AttendanceLock::where('subject_id', $data['subject_id'])
+            ->where('section_id', $data['section_id'])
+            ->whereDate('date', $data['date'])
+            ->delete();
+
+        return back()->with('success', 'Pase de asistencia reabierto correctamente.');
     }
 
     public function update(StoreAttendanceRequest $request, RecordAttendanceAction $action)

@@ -41,7 +41,7 @@ class CommunityController extends Controller implements \Illuminate\Routing\Cont
             $sort = 'name';
         }
 
-        $query = Community::withCount('students');
+        $query = Community::with('parish.municipality.state')->withCount('students');
 
         if ($search !== '') {
             $query->where('name', 'like', "%{$search}%");
@@ -94,15 +94,18 @@ class CommunityController extends Controller implements \Illuminate\Routing\Cont
     public function quickStore(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            'name'      => ['required', 'string', 'min:3', 'max:120'],
+            'parish_id' => ['nullable', 'integer', 'exists:parishes,id'],
         ], [
-            'name.required' => 'Ingresa el nombre de la comunidad o sector.',
-            'name.min'      => 'El nombre debe tener al menos 3 caracteres.',
-            'name.max'      => 'El nombre no debe exceder los 120 caracteres.',
+            'name.required'    => 'Ingresa el nombre de la comunidad o sector.',
+            'name.min'         => 'El nombre debe tener al menos 3 caracteres.',
+            'name.max'         => 'El nombre no debe exceder los 120 caracteres.',
+            'parish_id.exists' => 'La parroquia seleccionada no es válida.',
         ]);
 
+        $parishId = isset($validated['parish_id']) ? (int) $validated['parish_id'] : null;
         $normalized = $this->normalizeForComparison($validated['name']);
-        $existing = Community::all()->first(
+        $existing = Community::where('parish_id', $parishId)->get()->first(
             fn (Community $c) => $this->normalizeForComparison($c->name) === $normalized
         );
 
@@ -114,11 +117,12 @@ class CommunityController extends Controller implements \Illuminate\Routing\Cont
             return response()->json([
                 'community'      => $existing->fresh(),
                 'already_exists' => true,
-                'message'        => "La comunidad «{$existing->name}» ya existía en el catálogo y fue seleccionada.",
+                'message'        => "La comunidad «{$existing->name}» ya existía en esta parroquia y fue seleccionada.",
             ]);
         }
 
         $community = Community::create([
+            'parish_id' => $parishId,
             'name'      => $this->formatCommunityName($validated['name']),
             'is_active' => true,
         ]);
@@ -138,22 +142,26 @@ class CommunityController extends Controller implements \Illuminate\Routing\Cont
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            'name'      => ['required', 'string', 'min:3', 'max:120'],
+            'parish_id' => ['nullable', 'integer', 'exists:parishes,id'],
         ], [
-            'name.required' => 'El nombre de la comunidad es obligatorio.',
-            'name.min'      => 'El nombre debe tener al menos 3 caracteres.',
+            'name.required'    => 'El nombre de la comunidad es obligatorio.',
+            'name.min'         => 'El nombre debe tener al menos 3 caracteres.',
+            'parish_id.exists' => 'La parroquia seleccionada no es válida.',
         ]);
 
+        $parishId = isset($validated['parish_id']) ? (int) $validated['parish_id'] : null;
         $normalized = $this->normalizeForComparison($validated['name']);
-        $existing = Community::all()->first(
+        $existing = Community::where('parish_id', $parishId)->get()->first(
             fn (Community $c) => $this->normalizeForComparison($c->name) === $normalized
         );
 
         if ($existing) {
-            return back()->with('error', "Ya existe una comunidad registrada con el nombre «{$existing->name}».");
+            return back()->with('error', "Ya existe una comunidad registrada con el nombre «{$existing->name}» en esta parroquia.");
         }
 
         $community = Community::create([
+            'parish_id' => $parishId,
             'name'      => $this->formatCommunityName($validated['name']),
             'is_active' => true,
         ]);
@@ -164,30 +172,37 @@ class CommunityController extends Controller implements \Illuminate\Routing\Cont
     }
 
     /**
-     * Actualización de nombre desde Administración -> Configuración.
+     * Actualización de nombre/parroquia desde Administración -> Configuración.
      */
     public function update(Request $request, Community $community): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            'name'      => ['required', 'string', 'min:3', 'max:120'],
+            'parish_id' => ['nullable', 'integer', 'exists:parishes,id'],
         ], [
-            'name.required' => 'El nombre de la comunidad es obligatorio.',
-            'name.min'      => 'El nombre debe tener al menos 3 caracteres.',
+            'name.required'    => 'El nombre de la comunidad es obligatorio.',
+            'name.min'         => 'El nombre debe tener al menos 3 caracteres.',
+            'parish_id.exists' => 'La parroquia seleccionada no es válida.',
         ]);
 
+        $parishId = isset($validated['parish_id']) ? (int) $validated['parish_id'] : null;
         $normalized = $this->normalizeForComparison($validated['name']);
-        $duplicate = Community::where('id', '!=', $community->id)->get()->first(
-            fn (Community $c) => $this->normalizeForComparison($c->name) === $normalized
-        );
+        $duplicate = Community::where('id', '!=', $community->id)
+            ->where('parish_id', $parishId)
+            ->get()
+            ->first(fn (Community $c) => $this->normalizeForComparison($c->name) === $normalized);
 
         if ($duplicate) {
-            return back()->with('error', "Ya existe otra comunidad con el nombre «{$duplicate->name}».");
+            return back()->with('error', "Ya existe otra comunidad con el nombre «{$duplicate->name}» en esta parroquia.");
         }
 
         $oldName = $community->name;
         $newName = $this->formatCommunityName($validated['name']);
 
-        $community->update(['name' => $newName]);
+        $community->update([
+            'parish_id' => $parishId,
+            'name'      => $newName,
+        ]);
 
         $this->auditLog(
             'configuracion',

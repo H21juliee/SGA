@@ -11,7 +11,13 @@ const props = defineProps({
     lapse: Object,
     enrollments: Array,
     isLocked: Boolean,
+    isManualLocked: { type: Boolean, default: false },
+    lockNotes: { type: String, default: '' },
 })
+
+const hasSavedRecords = computed(() =>
+    (props.enrollments || []).some(e => (e.attendances?.length ?? 0) > 0)
+)
 
 const currentDate = ref(props.date)
 const searchQuery = ref('')
@@ -148,6 +154,13 @@ function finalizeAttendance() {
         title: '¿Finalizar Asistencia?',
         text: 'Una vez finalizada, no se podrán realizar más cambios para este día.',
         icon: 'warning',
+        input: 'textarea',
+        inputLabel: 'Criterio u observación global del día (opcional)',
+        inputPlaceholder: 'Ej. La sección no asistió a clase por situación fortuita o actividad especial...',
+        inputAttributes: {
+            maxlength: 500,
+            rows: 3,
+        },
         showCancelButton: true,
         confirmButtonText: 'Sí, finalizar',
         cancelButtonText: 'Cancelar',
@@ -156,15 +169,57 @@ function finalizeAttendance() {
             popup: 'rounded-3xl border-2 border-slate-100 shadow-2xl',
             title: 'text-2xl font-black text-slate-800',
             htmlContainer: 'text-slate-500 font-medium',
+            input: 'text-xs font-semibold text-slate-700 rounded-xl border border-slate-200 p-3 mt-2',
             confirmButton: 'px-6 py-3 bg-emerald-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-emerald-600/20 hover:bg-emerald-500 transition-all mx-2',
             cancelButton: 'px-6 py-3 bg-slate-500 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-slate-500/20 hover:bg-slate-400 transition-all mx-2'
         }
     }).then((result) => {
         if (result.isConfirmed) {
+            const changes = localRows.value.map(row => ({
+                enrollment_id: row.enrollment_id,
+                subject_id: props.subject.id,
+                date: props.date,
+                status: row.status,
+                notes: row.notes,
+                lapse_id: props.lapse?.id,
+            }))
+
             router.post('/attendance/lock', {
                 subject_id: props.subject.id,
                 section_id: props.section.id,
                 date: props.date,
+                session_note: result.value || null,
+                changes,
+            })
+        }
+    })
+}
+
+function unlockAttendance() {
+    Swal.fire({
+        title: '¿Reabrir Pase de Asistencia?',
+        text: 'Se habilitará nuevamente la edición de esta fecha para el docente.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, reabrir',
+        cancelButtonText: 'Cancelar',
+        buttonsStyling: false,
+        customClass: {
+            popup: 'rounded-3xl border-2 border-slate-100 shadow-2xl',
+            title: 'text-xl font-black text-slate-800',
+            htmlContainer: 'text-slate-500 font-medium',
+            confirmButton: 'px-6 py-3 bg-amber-500 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg hover:bg-amber-400 transition-all mx-2',
+            cancelButton: 'px-6 py-3 bg-slate-500 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg hover:bg-slate-400 transition-all mx-2'
+        }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete('/attendance/lock', {
+                data: {
+                    subject_id: props.subject.id,
+                    section_id: props.section.id,
+                    date: props.date,
+                },
+                preserveScroll: true,
             })
         }
     })
@@ -210,6 +265,24 @@ function toggleNote(rowId) {
                                 <span v-else class="px-2.5 py-0.5 bg-[var(--status-danger-soft)] text-[var(--status-danger)] text-[10px] font-bold rounded-lg uppercase tracking-wider">
                                     Sin Lapso Abierto
                                 </span>
+                                <span
+                                    v-if="isManualLocked"
+                                    class="px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold rounded-lg uppercase tracking-wider"
+                                >
+                                    <i class="fas fa-lock mr-1"></i> Sesión Finalizada
+                                </span>
+                                <span
+                                    v-else-if="hasSavedRecords"
+                                    class="px-2.5 py-0.5 bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold rounded-lg uppercase tracking-wider"
+                                >
+                                    <i class="fas fa-database mr-1"></i> Guardado en BD
+                                </span>
+                                <span
+                                    v-else
+                                    class="px-2.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold rounded-lg uppercase tracking-wider"
+                                >
+                                    <i class="fas fa-exclamation-circle mr-1"></i> Sin registrar en BD
+                                </span>
                             </div>
                             <p class="text-muted font-semibold uppercase tracking-wider text-xs">
                                 {{ section.grade_level?.name }} — Sección {{ section.name }}
@@ -230,6 +303,15 @@ function toggleNote(rowId) {
                                 </div>
                             </div>
 
+                            <Link
+                                v-if="lapse"
+                                :href="`/attendance/history/${section.id}/${subject.id}/${lapse.id}`"
+                                class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[var(--ui-bg-subtle)] text-main border border-[var(--ui-border)] text-xs font-bold uppercase tracking-wider rounded-xl hover:border-[#003399]/40 transition-all"
+                            >
+                                <i class="fas fa-history"></i>
+                                Historial
+                            </Link>
+
                             <button v-if="!isLocked && $can('attendance.manage')" 
                                 @click="finalizeAttendance"
                                 class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[#28A745] text-white text-xs font-bold uppercase tracking-wider rounded-xl hover:opacity-90 transition-all cursor-pointer"
@@ -237,10 +319,30 @@ function toggleNote(rowId) {
                                 <i class="fas fa-lock-open"></i>
                                 Finalizar Pase
                             </button>
-                            <div v-else class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[var(--ui-bg-subtle)] text-muted text-xs font-bold uppercase tracking-wider rounded-xl border border-[var(--ui-border)] cursor-not-allowed">
-                                <i class="fas fa-lock text-[var(--status-warning-text)]"></i>
-                                {{ !lapse ? 'Bloqueado (Sin Lapso)' : 'Sesión Finalizada' }}
+                            <div v-else class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                <div class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 bg-[var(--ui-bg-subtle)] text-muted text-xs font-bold uppercase tracking-wider rounded-xl border border-[var(--ui-border)] cursor-not-allowed">
+                                    <i class="fas fa-lock text-[var(--status-warning-text)]"></i>
+                                    {{ !lapse ? 'Bloqueado (Sin Lapso)' : 'Sesión Finalizada' }}
+                                </div>
+                                <button
+                                    v-if="isManualLocked && $can('attendance.coordinate')"
+                                    type="button"
+                                    @click="unlockAttendance"
+                                    class="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-amber-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-amber-400 transition-all cursor-pointer"
+                                    title="Reabrir pase de asistencia"
+                                >
+                                    <i class="fas fa-unlock"></i>
+                                    Reabrir
+                                </button>
                             </div>
+                        </div>
+                    </div>
+
+                    <div v-if="isManualLocked && lockNotes" class="mt-4 pt-3 border-t border-[var(--ui-border)] flex items-start gap-2.5 text-xs">
+                        <i class="fas fa-comment-alt text-amber-500 mt-0.5 shrink-0"></i>
+                        <div>
+                            <span class="font-black uppercase tracking-wider text-[10px] text-amber-600 block">Criterio Global del Día</span>
+                            <p class="font-semibold text-main mt-0.5">{{ lockNotes }}</p>
                         </div>
                     </div>
                 </div>

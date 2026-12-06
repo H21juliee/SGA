@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             SubjectSeeder::class,
             LargeDataSeeder::class,
             CommunitySeeder::class,
+            VenezuelaGeoSeeder::class,
         ]);
 
         // Crear SuperAdmin por defecto

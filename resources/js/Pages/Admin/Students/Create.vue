@@ -4,12 +4,15 @@ import { Link, useForm } from '@inertiajs/vue3'
 import axios from 'axios'
 import Swal from 'sweetalert2'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
-import SectionRepresentante from './Partials/SectionRepresentante.vue'
+import { scrollToFirstError } from '@/Composables/useScrollToError'
+import SectionPadresRepresentante from './Partials/SectionPadresRepresentante.vue'
 import SectionPrincipal from './Partials/SectionPrincipal.vue'
 import SectionAdicional from './Partials/SectionAdicional.vue'
 import SectionMedica from './Partials/SectionMedica.vue'
 import SectionHabitacion from './Partials/SectionHabitacion.vue'
 import SectionComunidad from './Partials/SectionComunidad.vue'
+import SectionUbicacionResidencia from './Partials/SectionUbicacionResidencia.vue'
+import SectionProblemasLiceo from './Partials/SectionProblemasLiceo.vue'
 import SectionRecaudos from './Partials/SectionRecaudos.vue'
 import ConfirmationModal from './Partials/ConfirmationModal.vue'
 
@@ -19,18 +22,22 @@ const props = defineProps({
 })
 
 const currentStep = ref(1)
+const selectedMother = ref(null)
+const selectedFather = ref(null)
 const selectedGuardian = ref(null)
+const representanteRef = ref(null)
 const isHousingOpen = ref(true)
 const isCommunityOpen = ref(true)
 const showConfirmationModal = ref(false)
 
 const steps = [
-    { number: 1, title: 'Representante', subtitle: 'Ficha y Contacto', icon: 'fa-user-tie' },
+    { number: 1, title: 'Padres y Rep.', subtitle: 'Madre, Padre y Rep.', icon: 'fa-user-tie' },
     { number: 2, title: 'Estudiante', subtitle: 'Identidad y Contacto', icon: 'fa-id-card' },
     { number: 3, title: 'Familiar', subtitle: 'Entorno y Recursos', icon: 'fa-users' },
     { number: 4, title: 'Salud', subtitle: 'Médica y Medidas', icon: 'fa-heartbeat' },
     { number: 5, title: 'Vivienda y Comunidad', subtitle: 'Servicios y Entorno', icon: 'fa-home' },
-    { number: 6, title: 'Recaudos', subtitle: 'Consignación y Control', icon: 'fa-folder-open' },
+    { number: 6, title: 'Liceo y Obs.', subtitle: 'Problemas y Notas', icon: 'fa-school' },
+    { number: 7, title: 'Recaudos', subtitle: 'Consignación y Control', icon: 'fa-folder-open' },
 ]
 
 const form = useForm({
@@ -41,27 +48,45 @@ const form = useForm({
     cedula: '',
     birth_date: '',
     birth_place: '',
+    birth_parish_id: null,
     gender: 'M',
     address: '',
+    address_parish_id: null,
     community_id: '',
     email: '',
     phone_home: '',
     phone_mobile: '',
     guardian_id: null,
+    mother_id: null,
+    father_id: null,
     entry_type: 'new',
     target_grade_level_id: props.gradeLevels?.[0]?.id || '',
     origin_school: '',
 
     // Perfil completo
     profile: {
+        // Representante cuando no es progenitor
+        representative_reason: '',
+        has_signed_authorization: false,
+
         // Adicional
         lives_with: [],
         family_group_count: null,
+        economic_contributors_count: null,
         religion: '',
         extracurricular_activities: false,
         extracurricular_activities_detail: '',
+        extracurricular_has_certificate: false,
+        interest_groups: [],
         has_canaima: false,
         uses_canteen: false,
+        indigenous_community: '',
+        has_indigenous_id: false,
+        has_relatives_in_school: false,
+        relatives_in_school_detail: '',
+        homework_support_person: '',
+        from_integrated_classroom: false,
+        integrated_classroom_reason: '',
 
         // Médica
         has_medical_condition: false,
@@ -74,6 +99,14 @@ const form = useForm({
         height: '',
         weight: '',
         doctor_visit_frequency: '',
+        learning_difficulties: [],
+        learning_difficulties_detail: '',
+        attends_psychopedagogy: false,
+        has_specialist_report: false,
+        has_hospital_history: false,
+        hospital_history_number: '',
+        has_disability_card: false,
+        disability_card_number: '',
 
         // Habitación
         housing_type: '',
@@ -87,9 +120,19 @@ const form = useForm({
         // Comunidad
         community_name: '',
         belongs_to_communal_council: false,
+        communal_council_member_name: '',
+        communal_council_phone: '',
         functioning_services: [],
         services_quality: '',
         community_institutions: [],
+        social_missions: [],
+        community_cultural_activities: '',
+        community_facilities: [],
+
+        // Problemas en el Liceo y Observaciones
+        school_problems: [],
+        school_problems_other: '',
+        observations: '',
 
         // Recaudos y Consignación
         documents_consignment: [],
@@ -108,6 +151,8 @@ function validateCurrentStep() {
         if (!form.guardian_id) {
             form.setError('guardian_id', 'Debe buscar y seleccionar un representante existente o registrar uno nuevo para continuar.')
             valid = false
+        } else {
+            form.clearErrors('guardian_id')
         }
     }
 
@@ -128,17 +173,30 @@ function validateCurrentStep() {
         if (!form.birth_date) {
             form.setError('birth_date', 'La fecha de nacimiento es obligatoria.')
             valid = false
+        } else {
+            const maxD = new Date()
+            maxD.setFullYear(maxD.getFullYear() - 10)
+            const maxDateStr = maxD.toISOString().split('T')[0]
+
+            const minD = new Date()
+            minD.setFullYear(minD.getFullYear() - 20)
+            const minDateStr = minD.toISOString().split('T')[0]
+
+            if (form.birth_date > maxDateStr) {
+                form.setError('birth_date', 'El estudiante debe tener al menos 10 años de edad.')
+                valid = false
+            } else if (form.birth_date < minDateStr) {
+                form.setError('birth_date', 'El estudiante no puede tener más de 20 años de edad.')
+                valid = false
+            }
         }
-        if (!form.birth_place?.trim()) {
-            form.setError('birth_place', 'El lugar de nacimiento es obligatorio.')
-            valid = false
-        }
-        if (!form.address?.trim()) {
-            form.setError('address', 'La dirección del estudiante es obligatoria.')
-            valid = false
-        }
-        if (!form.community_id) {
-            form.setError('community_id', 'Debe seleccionar una comunidad para el estudiante.')
+        if (form.nationality === 'E') {
+            if (!form.birth_place?.trim()) {
+                form.setError('birth_place', 'El lugar de nacimiento es obligatorio.')
+                valid = false
+            }
+        } else if (!form.birth_parish_id) {
+            form.setError('birth_parish_id', 'Debe seleccionar Estado, Municipio y Parroquia de nacimiento.')
             valid = false
         }
         if (form.entry_type === 'transfer') {
@@ -258,6 +316,45 @@ function validateCurrentStep() {
         }
     }
 
+    // Paso 5: Vivienda, Dirección y Comunidad
+    if (currentStep.value === 5) {
+        if (!form.address_parish_id) {
+            form.setError('address_parish_id', 'Debe seleccionar Municipio y Parroquia de habitación.')
+            valid = false
+        }
+        if (!form.community_id) {
+            form.setError('community_id', 'Debe seleccionar una comunidad para el estudiante.')
+            valid = false
+        }
+        if (!form.address?.trim()) {
+            form.setError('address', 'La dirección exacta del estudiante es obligatoria.')
+            valid = false
+        }
+        if (!form.profile.housing_type) {
+            form.setError('profile.housing_type', 'Seleccione el tipo de vivienda.')
+            isHousingOpen.value = true
+            valid = false
+        }
+        if (!form.profile.housing_tenure) {
+            form.setError('profile.housing_tenure', 'Seleccione la tenencia de la vivienda.')
+            isHousingOpen.value = true
+            valid = false
+        }
+        if (!form.profile.housing_condition) {
+            form.setError('profile.housing_condition', 'Seleccione el estado de la vivienda.')
+            isHousingOpen.value = true
+            valid = false
+        }
+        if (form.profile.communal_council_phone && String(form.profile.communal_council_phone).trim()) {
+            const councilPhoneRegex = /^(0412|0414|0424|0416|0426|02\d{2})-\d{7}$/
+            if (!councilPhoneRegex.test(String(form.profile.communal_council_phone).trim())) {
+                form.setError('profile.communal_council_phone', 'El teléfono del consejo comunal debe tener un formato válido en Venezuela (ej: 0414-1234567).')
+                isCommunityOpen.value = true
+                valid = false
+            }
+        }
+    }
+
     return valid
 }
 
@@ -294,6 +391,7 @@ async function verifyStep2Uniqueness() {
 
 async function nextStep() {
     if (!validateCurrentStep()) {
+        scrollToFirstError()
         return
     }
 
@@ -304,7 +402,7 @@ async function nextStep() {
         }
     }
 
-    if (currentStep.value < 6) {
+    if (currentStep.value < 7) {
         currentStep.value++
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
@@ -342,7 +440,11 @@ let autoSaveTimer = null
 const hasAnyData = computed(() => {
     return Boolean(
         form.guardian_id ||
+        form.mother_id ||
+        form.father_id ||
         selectedGuardian.value ||
+        selectedMother.value ||
+        selectedFather.value ||
         form.first_name?.trim() ||
         form.last_name?.trim() ||
         form.cedula?.trim() ||
@@ -388,6 +490,8 @@ function saveDraft() {
         const draft = {
             savedAt: new Date().toISOString(),
             currentStep: currentStep.value,
+            selectedMother: selectedMother.value,
+            selectedFather: selectedFather.value,
             selectedGuardian: selectedGuardian.value,
             formData: {
                 first_name: form.first_name,
@@ -396,13 +500,17 @@ function saveDraft() {
                 cedula: form.cedula,
                 birth_date: form.birth_date,
                 birth_place: form.birth_place,
+                birth_parish_id: form.birth_parish_id,
                 gender: form.gender,
                 address: form.address,
+                address_parish_id: form.address_parish_id,
                 community_id: form.community_id,
                 email: form.email,
                 phone_home: form.phone_home,
                 phone_mobile: form.phone_mobile,
                 guardian_id: form.guardian_id,
+                mother_id: form.mother_id,
+                father_id: form.father_id,
                 profile: JSON.parse(JSON.stringify(form.profile || {})),
             }
         }
@@ -436,12 +544,20 @@ function restoreDraft() {
         })
     }
 
+    if (d.selectedMother) {
+        selectedMother.value = d.selectedMother
+        form.mother_id = d.selectedMother.id || form.mother_id
+    }
+    if (d.selectedFather) {
+        selectedFather.value = d.selectedFather
+        form.father_id = d.selectedFather.id || form.father_id
+    }
     if (d.selectedGuardian) {
         selectedGuardian.value = d.selectedGuardian
         form.guardian_id = d.selectedGuardian.id || form.guardian_id
     }
 
-    if (d.currentStep && d.currentStep >= 1 && d.currentStep <= 6) {
+    if (d.currentStep && d.currentStep >= 1 && d.currentStep <= 7) {
         currentStep.value = d.currentStep
     }
 
@@ -487,7 +603,10 @@ function confirmDiscardAll() {
         if (result.isConfirmed) {
             clearDraft()
             form.reset()
+            selectedMother.value = null
+            selectedFather.value = null
             selectedGuardian.value = null
+            representanteRef.value?.reset()
             currentStep.value = 1
             lastSavedTime.value = null
             Swal.fire({
@@ -554,6 +673,7 @@ watch(
 
 function handleFormSubmit() {
     if (!validateCurrentStep()) {
+        scrollToFirstError()
         return
     }
     showConfirmationModal.value = true
@@ -566,6 +686,7 @@ function confirmAndSubmit() {
 
 function submit() {
     if (!validateCurrentStep()) {
+        scrollToFirstError()
         return
     }
     form.post('/admin/students', {
@@ -577,17 +698,18 @@ function submit() {
             const keys = Object.keys(errs)
             if (keys.some(k => k === 'guardian_id')) {
                 currentStep.value = 1
-            } else if (keys.some(k => ['first_name', 'last_name', 'cedula', 'birth_date', 'birth_place', 'address', 'community_id', 'nationality', 'phone_mobile', 'phone_home', 'email'].includes(k))) {
+            } else if (keys.some(k => ['first_name', 'last_name', 'cedula', 'birth_date', 'birth_place', 'birth_parish_id', 'nationality', 'phone_mobile', 'phone_home', 'email'].includes(k))) {
                 currentStep.value = 2
             } else if (keys.some(k => k.startsWith('profile.extracurricular') || k.startsWith('profile.lives_with') || k.startsWith('profile.family_group_count'))) {
                 currentStep.value = 3
             } else if (keys.some(k => k.startsWith('profile.medical') || k.startsWith('profile.allergies') || k.startsWith('profile.blood_type') || k.startsWith('profile.height') || k.startsWith('profile.weight'))) {
                 currentStep.value = 4
-            } else if (keys.some(k => k.startsWith('profile.housing') || k.startsWith('profile.community') || k.startsWith('profile.has_'))) {
+            } else if (keys.some(k => ['address', 'address_parish_id', 'community_id'].includes(k) || k.startsWith('profile.housing') || k.startsWith('profile.community') || k.startsWith('profile.has_'))) {
                 currentStep.value = 5
             } else if (keys.some(k => k.startsWith('profile.documents_consignment'))) {
                 currentStep.value = 6
             }
+            scrollToFirstError()
         },
     })
 }
@@ -751,8 +873,8 @@ const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.val
                     </div>
                 </div>
 
-                <!-- Vista Escritorio (6 columnas intacta) -->
-                <div class="hidden lg:grid lg:grid-cols-6 gap-3">
+                <!-- Vista Escritorio (7 columnas) -->
+                <div class="hidden lg:grid lg:grid-cols-7 gap-2.5">
                     <button
                         v-for="s in steps"
                         :key="s.number"
@@ -791,13 +913,18 @@ const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.val
             <!-- Form Container Card -->
             <div class="bg-white rounded-3xl p-4 sm:p-10 shadow-xl border-2 border-slate-100">
                 <form novalidate @submit.prevent="handleFormSubmit" class="space-y-8">
-                    <!-- Paso 1: Representante Legal -->
+                    <!-- Paso 1: Padres y Representante Legal -->
                     <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0 translate-x-4" enter-to-class="opacity-100 translate-x-0">
-                        <SectionRepresentante
+                        <SectionPadresRepresentante
+                            ref="representanteRef"
                             v-show="currentStep === 1"
-                            v-model="form.guardian_id"
+                            :form="form"
+                            :initial-mother="selectedMother"
+                            :initial-father="selectedFather"
                             :initial-guardian="selectedGuardian"
                             :error="form.errors.guardian_id"
+                            @update:mother="selectedMother = $event"
+                            @update:father="selectedFather = $event"
                             @update:guardian="selectedGuardian = $event"
                         />
                     </transition>
@@ -839,9 +966,12 @@ const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.val
                                     Vivienda y Entorno Comunitario
                                 </h3>
                                 <p class="text-xs text-slate-400 font-bold mt-1 ml-10">
-                                    Condiciones habitacionales, servicios básicos y organización social (despliegue en acordeón)
+                                    Dirección de habitación, comunidad, condiciones habitacionales y entorno social
                                 </p>
                             </div>
+
+                            <!-- Dirección de Habitación y Comunidad (filtrada por Parroquia) -->
+                            <SectionUbicacionResidencia :form="form" :communities="communities" />
 
                             <!-- Acordeón 1: Habitación y Servicios Básicos -->
                             <div class="border-2 border-slate-200/80 rounded-3xl overflow-hidden bg-white shadow-sm transition-all">
@@ -880,8 +1010,15 @@ const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.val
                                     </div>
                                 </button>
 
-                                <div v-show="isHousingOpen" class="p-3.5 sm:p-7">
-                                    <SectionHabitacion :form="form" :hide-header="true" />
+                                <div
+                                    class="grid transition-all duration-300 ease-in-out"
+                                    :class="isHousingOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                                >
+                                    <div class="overflow-hidden">
+                                        <div class="p-3.5 sm:p-7">
+                                            <SectionHabitacion :form="form" :hide-header="true" />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -922,17 +1059,32 @@ const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.val
                                     </div>
                                 </button>
 
-                                <div v-show="isCommunityOpen" class="p-3.5 sm:p-7">
-                                    <SectionComunidad :form="form" :hide-header="true" />
+                                <div
+                                    class="grid transition-all duration-300 ease-in-out"
+                                    :class="isCommunityOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                                >
+                                    <div class="overflow-hidden">
+                                        <div class="p-3.5 sm:p-7">
+                                            <SectionComunidad :form="form" :hide-header="true" />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </transition>
 
-                    <!-- Paso 6: Recaudos y Consignación -->
+                    <!-- Paso 6: Problemas en el Liceo y Observaciones -->
+                    <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0 translate-x-4" enter-to-class="opacity-100 translate-x-0">
+                        <SectionProblemasLiceo
+                            v-show="currentStep === 6"
+                            :form="form"
+                        />
+                    </transition>
+
+                    <!-- Paso 7: Recaudos y Consignación -->
                     <transition enter-active-class="transition duration-300 ease-out" enter-from-class="opacity-0 translate-x-4" enter-to-class="opacity-100 translate-x-0">
                         <SectionRecaudos
-                            v-show="currentStep === 6"
+                            v-show="currentStep === 7"
                             :form="form"
                         />
                     </transition>
@@ -951,7 +1103,7 @@ const nextStepInfo = computed(() => steps.find(s => s.number === currentStep.val
 
                         <div class="flex items-center gap-3 w-full sm:w-auto">
                             <button
-                                v-if="currentStep < 6"
+                                v-if="currentStep < 7"
                                 type="button"
                                 @click="nextStep"
                                 :disabled="checkingStep2"

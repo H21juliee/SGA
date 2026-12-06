@@ -52,6 +52,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     // Notas
     Route::prefix('grades')->name('grades.')->middleware(['permission:grades.view'])->group(function () {
         Route::get('/', [GradeController::class, 'index'])->name('index');
+        Route::get('/creation-group/{creationGroup}/{lapse}', [GradeController::class, 'creationGroupDatagrid'])->name('creation-group.datagrid');
         Route::get('/{section}/{subject}/{lapse}', [GradeController::class, 'datagrid'])->name('datagrid');
         Route::patch('/', [GradeController::class, 'update'])->name('update')->middleware('permission:grades.edit');
         Route::post('/batch', [GradeController::class, 'batchUpdate'])->name('batch')->middleware('permission:grades.edit');
@@ -66,17 +67,25 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     });
 
     // Asistencia
-    Route::prefix('attendance')->name('attendance.')->middleware(['permission:attendance.view'])->group(function () {
-        Route::get('/', [AttendanceController::class, 'index'])->name('index');
-        Route::get('/{section}', [AttendanceController::class, 'datagrid'])->name('datagrid');
-        Route::patch('/', [AttendanceController::class, 'update'])->name('update')->middleware('permission:attendance.manage');
-        Route::post('/batch', [AttendanceController::class, 'batchUpdate'])->name('batch')->middleware('permission:attendance.manage');
-        Route::post('/lock', [AttendanceController::class, 'lock'])->name('lock')->middleware('permission:attendance.manage');
-        Route::get('/history/{section}/{subject}/{lapse}', [AttendanceController::class, 'history'])->name('history');
+    Route::prefix('attendance')->name('attendance.')->group(function () {
+        Route::middleware(['permission:attendance.coordinate'])->group(function () {
+            Route::get('/coordination', [AttendanceController::class, 'coordination'])->name('coordination');
+            Route::get('/coordination/subject-detail', [AttendanceController::class, 'coordinationSubjectDetail'])->name('coordination.subject-detail');
+            Route::delete('/lock', [AttendanceController::class, 'unlock'])->name('unlock');
+        });
+
+        Route::middleware(['permission:attendance.view'])->group(function () {
+            Route::get('/', [AttendanceController::class, 'index'])->name('index');
+            Route::get('/{section}', [AttendanceController::class, 'datagrid'])->name('datagrid');
+            Route::patch('/', [AttendanceController::class, 'update'])->name('update')->middleware('permission:attendance.manage');
+            Route::post('/batch', [AttendanceController::class, 'batchUpdate'])->name('batch')->middleware('permission:attendance.manage');
+            Route::post('/lock', [AttendanceController::class, 'lock'])->name('lock')->middleware('permission:attendance.manage');
+            Route::get('/history/{section}/{subject}/{lapse}', [AttendanceController::class, 'history'])->name('history');
+        });
     });
 
-    // Reportes
-    Route::prefix('reports')->name('reports.')->middleware(['permission:reports.generate'])->group(function () {
+    // Documentos PDF (Boletas, Sábanas y Listas)
+    Route::prefix('reports')->name('reports.')->middleware(['permission:reports.view|reports.sabanas|reports.students_list|reports.boletines|reports.generate'])->group(function () {
         Route::get('/', [\App\Http\Controllers\ReportController::class, 'index'])->name('index');
         Route::get('/download/{enrollment}', [\App\Http\Controllers\ReportController::class, 'downloadReportCard'])->name('download');
         Route::get('/download-batch/{section}', [\App\Http\Controllers\ReportController::class, 'downloadBatchReportCards'])->name('download-batch');
@@ -96,9 +105,17 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::resource('users', \App\Http\Controllers\Admin\UserController::class)->except(['create', 'edit']);
         Route::post('users/{user}/reset-password', [\App\Http\Controllers\Admin\UserController::class, 'resetPassword'])->name('users.reset-password');
         Route::post('users/{user}/transfer-superadmin', [\App\Http\Controllers\Admin\UserController::class, 'transferSuperAdmin'])->name('users.transfer-superadmin');
+        Route::get('guardians', [\App\Http\Controllers\GuardianController::class, 'index'])->name('guardians.index');
         Route::get('guardians/search', [\App\Http\Controllers\GuardianController::class, 'search'])->name('guardians.search');
         Route::post('guardians', [\App\Http\Controllers\GuardianController::class, 'store'])->name('guardians.store');
+        Route::get('guardians/{guardian}', [\App\Http\Controllers\GuardianController::class, 'show'])->name('guardians.show');
+        Route::put('guardians/{guardian}', [\App\Http\Controllers\GuardianController::class, 'update'])->name('guardians.update');
+        Route::get('geo/states', [\App\Http\Controllers\GeoController::class, 'states'])->name('geo.states');
+        Route::get('geo/states/{state}/municipalities', [\App\Http\Controllers\GeoController::class, 'municipalities'])->name('geo.municipalities');
+        Route::get('geo/municipalities/{municipality}/parishes', [\App\Http\Controllers\GeoController::class, 'parishes'])->name('geo.parishes');
+        Route::get('geo/parishes/{parish}', [\App\Http\Controllers\GeoController::class, 'parish'])->name('geo.parish');
         Route::get('students/check-cedula', [\App\Http\Controllers\Admin\StudentController::class, 'checkCedula'])->name('students.check-cedula');
+        Route::get('students/{student}/ficha-pdf', [\App\Http\Controllers\Admin\StudentController::class, 'downloadFicha'])->name('students.ficha-pdf');
         Route::resource('students', \App\Http\Controllers\Admin\StudentController::class)->except(['edit']);
         Route::resource('school-years', \App\Http\Controllers\Admin\SchoolYearController::class)->except(['create', 'show', 'edit']);
         Route::post('school-years/{school_year}/toggle', [\App\Http\Controllers\Admin\SchoolYearController::class, 'toggleActive'])->name('school-years.toggle');
@@ -106,10 +123,26 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('lapses/{lapse}/toggle', [\App\Http\Controllers\Admin\SchoolYearController::class, 'toggleLapse'])->name('lapses.toggle');
         Route::resource('sections', \App\Http\Controllers\Admin\SectionController::class)->except(['create', 'show', 'edit']);
         Route::post('grade-levels/{gradeLevel}/coordinator', [\App\Http\Controllers\Admin\SectionController::class, 'assignCoordinator'])->name('grade-levels.coordinator');
-        Route::resource('subjects', \App\Http\Controllers\Admin\SubjectController::class)->except(['create', 'show', 'edit']);
+        Route::get('subjects', fn () => redirect()->route('admin.pensum.index'))->name('subjects.index');
+        Route::resource('subjects', \App\Http\Controllers\Admin\SubjectController::class)->only(['store', 'update', 'destroy']);
+        Route::get('pensum', [\App\Http\Controllers\Admin\PensumController::class, 'index'])->name('pensum.index');
+        Route::post('pensum/plans', [\App\Http\Controllers\Admin\PensumController::class, 'storePlan'])->name('pensum.plans.store');
+        Route::patch('pensum/plans/{studyPlan}', [\App\Http\Controllers\Admin\PensumController::class, 'updatePlan'])->name('pensum.plans.update');
+        Route::delete('pensum/plans/{studyPlan}', [\App\Http\Controllers\Admin\PensumController::class, 'destroyPlan'])->name('pensum.plans.destroy');
+        Route::post('pensum/subjects', [\App\Http\Controllers\Admin\PensumController::class, 'storeSubject'])->name('pensum.subjects.store');
+        Route::patch('pensum/subjects/{subject}', [\App\Http\Controllers\Admin\PensumController::class, 'updateSubject'])->name('pensum.subjects.update');
+        Route::delete('pensum/subjects/{subject}', [\App\Http\Controllers\Admin\PensumController::class, 'destroySubject'])->name('pensum.subjects.destroy');
         Route::post('academic-loads/assign', [\App\Http\Controllers\Admin\AcademicLoadController::class, 'assign'])->name('academic-loads.assign');
+        Route::post('academic-loads/assign-batch', [\App\Http\Controllers\Admin\AcademicLoadController::class, 'assignBatch'])->name('academic-loads.assign-batch');
         Route::resource('academic-loads', \App\Http\Controllers\Admin\AcademicLoadController::class)->except(['create', 'show', 'edit']);
+        Route::get('creation-groups', [\App\Http\Controllers\Admin\CreationGroupController::class, 'index'])->name('creation-groups.index');
+        Route::post('creation-groups', [\App\Http\Controllers\Admin\CreationGroupController::class, 'store'])->name('creation-groups.store');
+        Route::patch('creation-groups/{creationGroup}', [\App\Http\Controllers\Admin\CreationGroupController::class, 'update'])->name('creation-groups.update');
+        Route::delete('creation-groups/{creationGroup}', [\App\Http\Controllers\Admin\CreationGroupController::class, 'destroy'])->name('creation-groups.destroy');
+        Route::put('creation-groups/{creationGroup}/enrollments', [\App\Http\Controllers\Admin\CreationGroupController::class, 'syncEnrollments'])->name('creation-groups.enrollments.sync');
         Route::patch('enrollments/students/{student}/guardian', [\App\Http\Controllers\Admin\EnrollmentController::class, 'assignGuardian'])->name('enrollments.assign-guardian');
+        Route::post('enrollments/auto-preview', [\App\Http\Controllers\Admin\EnrollmentController::class, 'autoPreview'])->name('enrollments.auto-preview');
+        Route::post('enrollments/auto-commit', [\App\Http\Controllers\Admin\EnrollmentController::class, 'autoCommit'])->name('enrollments.auto-commit');
         Route::resource('enrollments', \App\Http\Controllers\Admin\EnrollmentController::class)->except(['create', 'show', 'edit']);
         Route::patch('enrollments/{enrollment}/status', [\App\Http\Controllers\Admin\EnrollmentController::class, 'updateStatus'])->name('enrollments.status');
         Route::patch('enrollments/{enrollment}/transfer', [\App\Http\Controllers\Admin\EnrollmentController::class, 'transfer'])->name('enrollments.transfer');

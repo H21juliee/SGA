@@ -1,23 +1,43 @@
 <script setup>
 import { ref } from 'vue'
-import { router, useForm } from '@inertiajs/vue3'
+import { Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import Modal from '@/Components/UI/Modal.vue'
 import Swal from 'sweetalert2'
 
 const props = defineProps({
     years: Array,
+    studyPlans: { type: Array, default: () => [] },
 })
 
 const showModal = ref(false)
 const showPromoteModal = ref(false)
+const showMissingModal = ref(false)
 const editingYear = ref(null)
 const promoteYear = ref(null)
+const missingSummaryYear = ref(null)
+
+function openMissingModal(year) {
+    missingSummaryYear.value = year
+    showMissingModal.value = true
+}
+
+function hasOpenLapses(year) {
+    return (year?.lapses || []).some(l => l.is_open)
+}
+
+function canPromote(year) {
+    if (!year) return false
+    return !hasOpenLapses(year) && Boolean(year.grade_summary?.is_complete)
+}
+
+const defaultPlanId = () => props.studyPlans.find(p => p.is_active)?.id || props.studyPlans[0]?.id || ''
 
 const form = useForm({
     name: '',
     start_date: '',
     end_date: '',
+    study_plan_id: defaultPlanId(),
 })
 
 const promoteForm = useForm({
@@ -28,6 +48,7 @@ function resetYearForm() {
     form.name = ''
     form.start_date = ''
     form.end_date = ''
+    form.study_plan_id = defaultPlanId()
     form.clearErrors()
 }
 
@@ -62,6 +83,7 @@ function openEditModal(year) {
     form.name = year.name
     form.start_date = year.start_date ? year.start_date.split('T')[0] : ''
     form.end_date = year.end_date ? year.end_date.split('T')[0] : ''
+    form.study_plan_id = year.study_plan_id || defaultPlanId()
     
     showModal.value = true
 }
@@ -213,6 +235,10 @@ function toggleLapse(lapse, year) {
                                     {{ formatDate(year.start_date) }} — {{ formatDate(year.end_date) }}
                                 </span>
                             </div>
+                            <div v-if="year.study_plan" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-primary-50 text-primary-700 border border-primary-100 text-[10px] font-black uppercase tracking-wider">
+                                <i class="fas fa-book-open text-[9px]"></i>
+                                Plan {{ year.study_plan.code }} — {{ year.study_plan.name }}
+                            </div>
                         </div>
                         <span
                             v-if="year.is_active"
@@ -229,35 +255,89 @@ function toggleLapse(lapse, year) {
                     </div>
 
                     <!-- Lapses List -->
-                    <div v-if="year.lapses?.length > 0" class="mb-8 space-y-3">
+                    <div v-if="year.lapses?.length > 0" class="mb-6 space-y-3">
                         <div v-for="lapse in year.lapses" :key="lapse.id" class="flex justify-between items-center p-3.5 rounded-2xl bg-slate-50 border border-slate-100 group-hover:bg-white transition-colors">
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-xl bg-white flex items-center justify-center text-primary-500 shadow-sm">
                                     <i class="fas fa-bookmark text-xs"></i>
                                 </div>
-                                <span class="text-xs font-black text-slate-600 uppercase tracking-wider">{{ lapse.name }}</span>
+                                <div>
+                                    <span class="text-xs font-black text-slate-600 uppercase tracking-wider block">{{ lapse.name }}</span>
+                                    <span v-if="$can('school_years.toggle_lapse') && year.is_active && !year.is_closed" class="text-[10px] font-semibold text-slate-400">
+                                        {{ lapse.is_open ? 'Clic para cerrar carga' : 'Clic para habilitar carga' }}
+                                    </span>
+                                </div>
                             </div>
                             <button 
                                 v-if="$can('school_years.toggle_lapse') && year.is_active && !year.is_closed" 
+                                type="button"
                                 @click="toggleLapse(lapse, year)"
-                                class="px-4 py-2 text-[9px] font-black uppercase tracking-widest rounded-xl transition-all border shadow-sm"
+                                class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-pointer shadow-sm"
                                 :class="lapse.is_open 
-                                    ? 'bg-emerald-500 text-white border-emerald-400 hover:bg-emerald-600' 
-                                    : 'bg-white text-slate-400 border-slate-200 hover:bg-slate-50'"
+                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/25' 
+                                    : 'bg-slate-200/60 dark:bg-slate-700/60 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:border-primary-400'"
+                                :title="lapse.is_open ? 'Cerrar lapso' : 'Abrir lapso'"
                             >
-                                {{ lapse.is_open ? 'Abierto' : 'Cerrado' }}
+                                <span class="text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                                    <i class="fas" :class="lapse.is_open ? 'fa-lock-open' : 'fa-lock'"></i>
+                                    {{ lapse.is_open ? 'Abierto' : 'Cerrado' }}
+                                </span>
+                                <span
+                                    class="w-9 h-5 rounded-full p-0.5 transition-colors flex items-center"
+                                    :class="lapse.is_open ? 'bg-emerald-500 justify-end' : 'bg-slate-400 dark:bg-slate-500 justify-start'"
+                                >
+                                    <span class="w-4 h-4 rounded-full bg-white shadow-sm"></span>
+                                </span>
                             </button>
                             <span 
                                 v-else
-                                class="px-4 py-2 text-[9px] font-black uppercase tracking-widest rounded-xl border select-none opacity-60 cursor-not-allowed"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-[9px] font-black uppercase tracking-widest rounded-xl border select-none opacity-60 cursor-not-allowed"
                                 :class="lapse.is_open 
                                     ? 'bg-emerald-50 text-emerald-600 border-emerald-200' 
                                     : 'bg-slate-100 text-slate-400 border-slate-200'"
-                                title="No se puede modificar un lapso de un periodo escolar cerrado o inactivo"
+                                title="Solo se pueden abrir o cerrar lapsos del período escolar activo"
                             >
+                                <i class="fas" :class="lapse.is_open ? 'fa-lock-open' : 'fa-lock'"></i>
                                 {{ lapse.is_open ? 'Abierto' : 'Cerrado' }}
                             </span>
                         </div>
+                    </div>
+
+                    <!-- Grade Completion Summary (Active Year) -->
+                    <div v-if="year.is_active && !year.is_closed && year.grade_summary" class="mb-6 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-black uppercase tracking-wider text-slate-600 text-[10px]">
+                                Carga de Notas del Pensum
+                            </span>
+                            <span
+                                class="font-black tabular-nums text-[11px]"
+                                :class="year.grade_summary.is_complete ? 'text-emerald-600' : 'text-amber-600'"
+                            >
+                                {{ year.grade_summary.loaded }} / {{ year.grade_summary.expected }} ({{ year.grade_summary.percentage }}%)
+                            </span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                            <div
+                                class="h-full rounded-full transition-all duration-500"
+                                :class="year.grade_summary.is_complete ? 'bg-emerald-500' : 'bg-amber-500'"
+                                :style="{ width: `${Math.min(year.grade_summary.percentage, 100)}%` }"
+                            ></div>
+                        </div>
+                        <div v-if="!year.grade_summary.is_complete" class="flex items-center justify-between gap-2 pt-1">
+                            <span class="text-[11px] font-bold text-amber-600">
+                                Faltan {{ year.grade_summary.missing_count }} notas por cargar
+                            </span>
+                            <button
+                                type="button"
+                                @click="openMissingModal(year)"
+                                class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-[10px] font-black uppercase text-amber-700 hover:bg-amber-500/25 transition-colors cursor-pointer"
+                            >
+                                Ver faltantes ({{ year.grade_summary.missing_items.length }})
+                            </button>
+                        </div>
+                        <p v-else class="text-[11px] font-bold text-emerald-600 flex items-center gap-1.5 pt-0.5">
+                            <i class="fas fa-check-circle"></i> Todas las notas del pensum están cargadas.
+                        </p>
                     </div>
 
                     <!-- Actions Footer -->
@@ -326,6 +406,24 @@ function toggleLapse(lapse, year) {
                         </div>
                     </div>
 
+                    <div v-if="studyPlans.length > 0" class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Plan de Estudio (Pensum)</label>
+                            <span
+                                v-if="!editingYear && studyPlans.find(p => p.is_active)"
+                                class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase tracking-wider"
+                            >
+                                Activo por defecto: {{ studyPlans.find(p => p.is_active).code }}
+                            </span>
+                        </div>
+                        <select v-model="form.study_plan_id" class="w-full bg-slate-50 border-2 border-slate-400 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all" required>
+                            <option v-for="plan in studyPlans" :key="plan.id" :value="plan.id">
+                                Plan {{ plan.code }} — {{ plan.name }} {{ plan.is_active ? '(Activo)' : '' }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.study_plan_id" class="text-xs text-red-500 font-bold mt-1 ml-1">{{ form.errors.study_plan_id }}</p>
+                    </div>
+
                     <div class="flex items-center justify-end gap-4 mt-12">
                         <button type="button" @click="showModal = false" class="px-6 py-3 text-sm font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-all">
                             Cancelar
@@ -373,12 +471,39 @@ function toggleLapse(lapse, year) {
                                     :key="year.id" 
                                     :value="year.id"
                                 >
-                                    {{ year.name }}
+                                    {{ year.name }} {{ year.study_plan ? `— Plan ${year.study_plan.code}` : '' }}
                                 </option>
                             </select>
                             <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
                         </div>
                         <p v-if="promoteForm.errors.next_school_year_id" class="text-xs text-red-500 font-bold mt-1 ml-1">{{ promoteForm.errors.next_school_year_id }}</p>
+                    </div>
+
+                    <!-- Checklist de Pre-cierre -->
+                    <div v-if="promoteYear" class="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Requisitos para Cerrar y Promover</p>
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="flex items-center gap-2" :class="!hasOpenLapses(promoteYear) ? 'text-emerald-600' : 'text-rose-600'">
+                                <i class="fas" :class="!hasOpenLapses(promoteYear) ? 'fa-check-circle' : 'fa-times-circle'"></i>
+                                Todos los lapsos cerrados
+                            </span>
+                            <span class="text-[11px] font-black uppercase">{{ !hasOpenLapses(promoteYear) ? 'OK' : 'Hay lapso abierto' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="flex items-center gap-2" :class="promoteYear.grade_summary?.is_complete ? 'text-emerald-600' : 'text-rose-600'">
+                                <i class="fas" :class="promoteYear.grade_summary?.is_complete ? 'fa-check-circle' : 'fa-times-circle'"></i>
+                                Notas del pensum cargadas al 100%
+                            </span>
+                            <button
+                                v-if="!promoteYear.grade_summary?.is_complete"
+                                type="button"
+                                @click="showPromoteModal = false; openMissingModal(promoteYear)"
+                                class="text-[11px] font-black underline text-amber-600 cursor-pointer"
+                            >
+                                Faltan {{ promoteYear.grade_summary?.missing_count ?? 0 }} (Ver)
+                            </button>
+                            <span v-else class="text-[11px] font-black uppercase text-emerald-600">100%</span>
+                        </div>
                     </div>
 
                     <div class="bg-red-50 border-2 border-red-100 p-6 rounded-3xl relative overflow-hidden">
@@ -405,13 +530,60 @@ function toggleLapse(lapse, year) {
                         </button>
                         <button 
                             type="submit" 
-                            :disabled="promoteForm.processing || !promoteForm.next_school_year_id" 
-                            class="px-10 py-3.5 bg-red-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-red-600/20 hover:bg-red-500 hover:-translate-y-0.5 transition-all disabled:opacity-50"
+                            :disabled="promoteForm.processing || !promoteForm.next_school_year_id || !canPromote(promoteYear)" 
+                            class="px-10 py-3.5 bg-red-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-red-600/20 hover:bg-red-500 hover:-translate-y-0.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                             {{ promoteForm.processing ? 'Procesando...' : 'Confirmar Cierre y Promoción' }}
                         </button>
                     </div>
                 </form>
+            </div>
+        </Modal>
+
+        <!-- Modal Faltantes de Notas -->
+        <Modal :show="showMissingModal" @close="showMissingModal = false" max-width="2xl">
+            <div class="p-6 sm:p-8 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-800 uppercase tracking-wide">
+                            Notas Pendientes — {{ missingSummaryYear?.name }}
+                        </h3>
+                        <p class="text-xs font-bold text-slate-400">
+                            Faltan {{ missingSummaryYear?.grade_summary?.missing_count ?? 0 }} calificaciones por registrar antes de poder cerrar el año.
+                        </p>
+                    </div>
+                    <button type="button" @click="showMissingModal = false" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="max-h-[60vh] overflow-y-auto space-y-2 pr-1">
+                    <div
+                        v-for="(item, idx) in (missingSummaryYear?.grade_summary?.missing_items || [])"
+                        :key="idx"
+                        class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3"
+                    >
+                        <div class="min-w-0">
+                            <p class="text-xs font-black text-slate-800 truncate">
+                                {{ item.subject_name }}
+                            </p>
+                            <p class="text-[11px] font-bold text-slate-500">
+                                {{ item.grade_level }} · Sec. {{ item.section_name }} · {{ item.lapse_name }}
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-black text-amber-700 tabular-nums">
+                                {{ item.loaded }} / {{ item.expected }} (faltan {{ item.missing }})
+                            </span>
+                            <Link
+                                :href="item.is_creation_group ? '/grades' : `/grades/${item.section_id}/${item.subject_id}/${item.lapse_id}`"
+                                class="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-[10px] font-black uppercase tracking-wider hover:bg-primary-500 transition-colors"
+                            >
+                                Cargar
+                            </Link>
+                        </div>
+                    </div>
+                </div>
             </div>
         </Modal>
     </AppLayout>

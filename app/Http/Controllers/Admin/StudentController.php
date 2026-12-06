@@ -12,11 +12,13 @@ use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Models\Community;
 use App\Models\GradeLevel;
+use App\Models\SchoolSetting;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Traits\LogsActivity;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +30,7 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
     public static function middleware(): array
     {
         return [
-            new \Illuminate\Routing\Controllers\Middleware('permission:students.view', only: ['index', 'show']),
+            new \Illuminate\Routing\Controllers\Middleware('permission:students.view', only: ['index', 'show', 'downloadFicha']),
             new \Illuminate\Routing\Controllers\Middleware('permission:students.create', only: ['create', 'store']),
             new \Illuminate\Routing\Controllers\Middleware('permission:students.create|students.edit', only: ['checkCedula']),
             new \Illuminate\Routing\Controllers\Middleware('permission:students.edit', only: ['update']),
@@ -259,7 +261,14 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
         }
 
         $student->load([
-            'guardian',
+            'guardian.birthParish.municipality.state',
+            'guardian.addressParish.municipality.state',
+            'mother.birthParish.municipality.state',
+            'mother.addressParish.municipality.state',
+            'father.birthParish.municipality.state',
+            'father.addressParish.municipality.state',
+            'birthParish.municipality.state',
+            'addressParish.municipality.state',
             'community',
             'profile',
             'targetGradeLevel',
@@ -278,6 +287,11 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
             ])
             ->orderByDesc('school_year_id')
             ->get();
+
+        $student->append(['full_birth_place', 'full_address']);
+        $student->guardian?->append(['full_birth_place', 'full_address']);
+        $student->mother?->append(['full_birth_place', 'full_address']);
+        $student->father?->append(['full_birth_place', 'full_address']);
 
         $allSubjects = Subject::with('gradeLevel')
             ->orderBy('grade_level_id')
@@ -345,5 +359,108 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
         $this->auditLog('estudiantes', 'deleted', "Retiró al estudiante {$student->full_name}", $student);
 
         return back()->with('success', 'Estudiante retirado.');
+    }
+
+    public function downloadFicha(Request $request, Student $student)
+    {
+        $user = $request->user();
+        if ($user && $user->isYearCoordinatorOnly()) {
+            $activeYear = SchoolYear::active()->first();
+            $coordinatedLevelIds = $user->coordinatedGradeLevelIds($activeYear?->id);
+
+            $isEnrolledInCoordinatedLevel = $student->enrollments()
+                ->where('school_year_id', $activeYear?->id)
+                ->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                ->whereHas('section', function ($sq) use ($coordinatedLevelIds) {
+                    $sq->whereIn('grade_level_id', $coordinatedLevelIds);
+                })
+                ->exists();
+
+            if (!$isEnrolledInCoordinatedLevel) {
+                abort(403, 'No tiene autorización para descargar la ficha de este estudiante.');
+            }
+        }
+
+        $student->load([
+            'guardian.birthParish.municipality.state',
+            'guardian.addressParish.municipality.state',
+            'mother.birthParish.municipality.state',
+            'mother.addressParish.municipality.state',
+            'father.birthParish.municipality.state',
+            'father.addressParish.municipality.state',
+            'birthParish.municipality.state',
+            'addressParish.municipality.state',
+            'community',
+            'profile',
+            'targetGradeLevel',
+            'enrollments.schoolYear',
+            'enrollments.section.gradeLevel',
+            'subjectDebts.subject',
+        ]);
+
+        $activeYear = SchoolYear::active()->first();
+
+        $currentEnrollment = $activeYear
+            ? $student->enrollments
+                ->where('school_year_id', $activeYear->id)
+                ->sortByDesc('id')
+                ->first()
+            : $student->enrollments
+                ->sortByDesc(fn ($e) => sprintf('%010d-%010d', (int) $e->school_year_id, (int) $e->id))
+                ->first();
+
+        $eligibleGradeLevel = null;
+        if (!$currentEnrollment) {
+            $eligibleId = $student->resolveEligibleGradeLevelId();
+            $eligibleGradeLevel = $eligibleId ? GradeLevel::find($eligibleId) : null;
+        }
+
+        $previousEnrollments = $student->enrollments->filter(
+            fn ($e) => !$activeYear || (int) $e->school_year_id !== (int) $activeYear->id
+        );
+        $latestPrevious = $previousEnrollments
+            ->sortByDesc(fn ($e) => sprintf('%010d-%010d', (int) $e->school_year_id, (int) $e->id))
+            ->first();
+        $prevStatus = $latestPrevious?->status instanceof EnrollmentStatus
+            ? $latestPrevious->status->value
+            : (string) ($latestPrevious?->status ?? '');
+        $enrollType = strtoupper((string) ($currentEnrollment?->enrollment_type ?? ''));
+
+        if (in_array($enrollType, ['REPEATING', 'REP'], true) || (!$currentEnrollment && $prevStatus === EnrollmentStatus::FAILED->value)) {
+            $conditionLabel = 'Repitiente';
+        } elseif ($previousEnrollments->isNotEmpty()) {
+            $conditionLabel = 'Regular';
+        } else {
+            $conditionLabel = match ($student->entry_type) {
+                'transfer' => 'Traslado',
+                'new' => 'Nuevo Ingreso',
+                default => 'Regular',
+            };
+        }
+
+        $settings = SchoolSetting::allAsArray();
+
+        // Ficha propia del sistema SGA (se conserva 'pdf.student_ficha' intacta como plantilla clásica)
+        $view = !$request->boolean('classic') ? 'pdf.student_ficha' : 'pdf.student_ficha_sga';
+        $paper = !$request->boolean('classic') ? 'legal' : 'letter';
+
+        $pdf = Pdf::loadView($view, [
+            'student'            => $student,
+            'profile'            => $student->profile,
+            'activeYear'         => $activeYear,
+            'currentEnrollment'  => $currentEnrollment,
+            'eligibleGradeLevel' => $eligibleGradeLevel,
+            'conditionLabel'     => $conditionLabel,
+            'settings'           => $settings,
+        ])->setPaper($paper, 'portrait');
+
+        $docCode = $student->cedula ?: $student->id;
+        $fileName = "Ficha_Inscripcion_{$docCode}.pdf";
+
+        if ($request->boolean('download')) {
+            return $pdf->download($fileName);
+        }
+
+        return $pdf->stream($fileName);
     }
 }

@@ -111,10 +111,14 @@ class RevisionController extends Controller
             ->get()
             ->sortBy('student.last_name');
 
-        // Filtrar solo los estudiantes que aplazaron esta materia
+        // Filtrar solo los estudiantes que aplazaron esta materia y adjuntar su definitiva base
         $failedEnrollments = $enrollments->filter(function ($enrollment) use ($subject, $calcAverage) {
             $finalGrade = $calcAverage->forSubject($enrollment, $subject);
-            return $finalGrade === null || $finalGrade < 9.5;
+            if ($finalGrade === null || $finalGrade < 9.5) {
+                $enrollment->setAttribute('base_definitive', $finalGrade !== null ? round($finalGrade, 2) : null);
+                return true;
+            }
+            return false;
         });
 
         // Verificar si el año está cerrado o no activo (revisiones bloqueadas en solo lectura)
@@ -137,7 +141,7 @@ class RevisionController extends Controller
         $validated = $request->validate([
             'enrollment_id' => 'required|integer|exists:enrollments,id',
             'subject_id' => 'required|integer|exists:subjects,id',
-            'score' => 'required|numeric|min:1|max:20',
+            'score' => 'required|integer|min:1|max:20',
         ]);
 
         $enrollment = Enrollment::findOrFail($validated['enrollment_id']);
@@ -194,7 +198,7 @@ class RevisionController extends Controller
             'changes' => ['required', 'array'],
             'changes.*.enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
             'changes.*.subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'changes.*.score' => ['required', 'numeric', 'min:1', 'max:20'],
+            'changes.*.score' => ['required', 'integer', 'min:1', 'max:20'],
         ]);
 
         // Validar que el año no esté cerrado ni sea inactivo

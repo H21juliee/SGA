@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\GradeLevel;
+use App\Models\StudyPlan;
 use App\Models\Subject;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class SubjectController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
@@ -55,17 +57,30 @@ class SubjectController extends Controller implements \Illuminate\Routing\Contro
 
     public function store(Request $request)
     {
+        $studyPlanId = $request->input('study_plan_id') ?: StudyPlan::where('is_active', true)->value('id');
+        $gradeLevelId = (int) $request->input('grade_level_id');
+
         $validated = $request->validate([
             'grade_level_id' => 'required|exists:grade_levels,id',
-            'name'           => 'required|string|max:100',
-            'code'           => 'required|string|max:20|unique:subjects,code',
+            'name'           => [
+                'required', 'string', 'max:100',
+                Rule::unique('subjects', 'name')
+                    ->where('study_plan_id', $studyPlanId)
+                    ->where('grade_level_id', $gradeLevelId),
+            ],
+            'code'           => [
+                'required', 'string', 'max:20',
+                Rule::unique('subjects', 'code')->where('study_plan_id', $studyPlanId),
+            ],
             // 'weight'         => 'integer|min:1|max:10',
             'grading_type'   => 'in:numeric,qualitative',
         ]);
 
         // Defaults
-        $validated['weight']       = $validated['weight'] ?? 10;
-        $validated['grading_type'] = $validated['grading_type'] ?? 'numeric';
+        $validated['study_plan_id'] = $studyPlanId;
+        $validated['weight']        = $validated['weight'] ?? 10;
+        $validated['grading_type']  = $validated['grading_type'] ?? 'numeric';
+        $validated['affects_promotion'] = $validated['grading_type'] !== 'qualitative';
 
         $subject = Subject::create($validated);
 
@@ -76,10 +91,24 @@ class SubjectController extends Controller implements \Illuminate\Routing\Contro
 
     public function update(Request $request, Subject $subject)
     {
+        $studyPlanId = $subject->study_plan_id;
+        $gradeLevelId = (int) $request->input('grade_level_id');
+
         $validated = $request->validate([
             'grade_level_id' => 'required|exists:grade_levels,id',
-            'name'         => 'required|string|max:100',
-            'code'         => 'required|string|max:20|unique:subjects,code,' . $subject->id,
+            'name'         => [
+                'required', 'string', 'max:100',
+                Rule::unique('subjects', 'name')
+                    ->where('study_plan_id', $studyPlanId)
+                    ->where('grade_level_id', $gradeLevelId)
+                    ->ignore($subject->id),
+            ],
+            'code'         => [
+                'required', 'string', 'max:20',
+                Rule::unique('subjects', 'code')
+                    ->where('study_plan_id', $studyPlanId)
+                    ->ignore($subject->id),
+            ],
             // 'weight'       => 'integer|min:1|max:10',
             'grading_type' => 'in:numeric,qualitative',
         ]);

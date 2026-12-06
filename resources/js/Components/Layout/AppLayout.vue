@@ -277,25 +277,6 @@
                 </div>
             </header>
 
-            <!-- Flash Messages -->
-            <div v-if="flash.success" class="mb-4 animate-fade-in-up">
-                <div class="p-3.5 rounded-2xl bg-[var(--status-success-soft)] border border-[#28A745]/25 text-[var(--status-success-text)] text-sm flex items-center gap-3">
-                    <div class="w-7 h-7 rounded-lg bg-[#28A745] text-white flex items-center justify-center shrink-0">
-                        <i class="fas fa-check text-xs"></i>
-                    </div>
-                    <span class="font-semibold">{{ flash.success }}</span>
-                </div>
-            </div>
-
-            <div v-if="flash.error" class="mb-4 animate-fade-in-up">
-                <div class="p-3.5 rounded-2xl bg-[var(--status-danger-soft)] border border-[#DC3545]/25 text-[var(--status-danger)] text-sm flex items-center gap-3">
-                    <div class="w-7 h-7 rounded-lg bg-[#DC3545] text-white flex items-center justify-center shrink-0">
-                        <i class="fas fa-exclamation-triangle text-xs"></i>
-                    </div>
-                    <span class="font-semibold">{{ flash.error }}</span>
-                </div>
-            </div>
-
             <!-- Contenido de la Vista -->
             <main class="flex-1">
                 <slot />
@@ -562,7 +543,32 @@ import { useTheme } from '@/Composables/useTheme'
 const page = usePage()
 const user = computed(() => page.props.auth?.user)
 const roles = computed(() => page.props.auth?.roles ?? [])
-const flash = computed(() => page.props.flash ?? {})
+
+const Toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 3500,
+    timerProgressBar: true,
+    didOpen: (toast) => {
+        toast.onmouseenter = Swal.stopTimer
+        toast.onmouseleave = Swal.resumeTimer
+    },
+})
+
+watch(
+    () => page.props.flash,
+    (nextFlash) => {
+        if (!nextFlash) return
+        if (nextFlash.success) {
+            Toast.fire({ icon: 'success', title: nextFlash.success })
+        }
+        if (nextFlash.error) {
+            Toast.fire({ icon: 'error', title: nextFlash.error })
+        }
+    },
+    { immediate: true }
+)
 
 const { theme, toggleTheme } = useTheme()
 
@@ -624,11 +630,20 @@ const navigationSections = computed(() => {
                     show: can('students.view') || can('students.create') || can('enrollments.view'),
                     children: [
                         { name: 'Directorio', href: '/admin/students', show: can('students.view') },
+                        { name: 'Padres y Representantes', href: '/admin/guardians', show: can('students.view') },
                         { name: 'Nueva Inscripción', href: '/admin/students/create', show: can('students.create') },
                         { name: 'Matriculación', href: '/admin/enrollments', show: can('enrollments.view') },
                     ],
                 },
-                { name: 'Asistencia', href: '/attendance', icon: 'attendance', show: can('attendance.view') },
+                {
+                    name: 'Asistencias',
+                    icon: 'attendance',
+                    show: can('attendance.view') || can('attendance.coordinate'),
+                    children: [
+                        { name: 'Pase de Lista', href: '/attendance', show: can('attendance.view') },
+                        { name: 'Control', href: '/attendance/coordination', show: can('attendance.coordinate') },
+                    ],
+                },
                 {
                     name: 'Calificaciones',
                     icon: 'grades',
@@ -651,11 +666,12 @@ const navigationSections = computed(() => {
                     children: [
                         { name: 'Períodos Escolares', href: '/admin/school-years', show: can('school_years.view') },
                         { name: 'Años y Secciones', href: '/admin/sections', show: can('sections.manage') || can('sections.view') },
-                        { name: 'Materias', href: '/admin/subjects', show: can('subjects.manage') || can('subjects.view') },
+                        { name: 'Pensum y Materias', href: '/admin/pensum', show: can('subjects.manage') || can('subjects.view') },
                         { name: 'Carga Académica', href: '/admin/academic-loads', show: can('academic_load.view') },
+                        { name: 'Grupos de Creación', href: '/admin/creation-groups', show: can('academic_load.view') },
                     ],
                 },
-                { name: 'Reportes', href: '/reports', icon: 'reports', show: can('reports.generate') },
+                { name: 'Documentos PDF', href: '/reports', icon: 'reports', show: can('reports.view') || can('reports.sabanas') || can('reports.students_list') || can('reports.boletines') || can('reports.generate') },
                 {
                     name: 'Estadísticas',
                     href: '/analytics',
@@ -727,8 +743,11 @@ const mobileQuickAction = computed(() => {
     if (can('grades.view')) {
         return { href: '/grades', title: 'Calificaciones' }
     }
+    if (can('attendance.coordinate')) {
+        return { href: '/attendance/coordination', title: 'Control de Asistencias' }
+    }
     if (can('attendance.view')) {
-        return { href: '/attendance', title: 'Asistencia' }
+        return { href: '/attendance', title: 'Pase de Asistencia' }
     }
     return null
 })
@@ -737,8 +756,14 @@ const mobileQuickGrid = computed(() => {
     return [
         { name: 'Estudiantes', href: '/admin/students', icon: 'students', show: can('students.view') },
         { name: 'Calificaciones', href: '/grades', icon: 'grades', show: can('grades.view') },
-        { name: 'Asistencia', href: '/attendance', icon: 'attendance', show: can('attendance.view'), colorClass: 'text-[var(--status-success-text)]' },
-        { name: 'Reportes', href: '/reports', icon: 'reports', show: can('reports.generate') },
+        {
+            name: 'Asistencia',
+            href: can('attendance.coordinate') && !can('attendance.view') ? '/attendance/coordination' : '/attendance',
+            icon: 'attendance',
+            show: can('attendance.view') || can('attendance.coordinate'),
+            colorClass: 'text-[var(--status-success-text)]',
+        },
+        { name: 'Documentos PDF', href: '/reports', icon: 'reports', show: can('reports.view') || can('reports.sabanas') || can('reports.students_list') || can('reports.boletines') || can('reports.generate') },
     ].filter((item) => item.show)
 })
 

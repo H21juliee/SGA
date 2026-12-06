@@ -1,6 +1,7 @@
 <script setup>
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import { Link, router, useForm } from '@inertiajs/vue3'
+import axios from 'axios'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import Modal from '@/Components/UI/Modal.vue'
 
@@ -68,20 +69,91 @@ watch(sortCol, () => {
 // Modal Crear / Editar
 const showModal = ref(false)
 const editingCommunity = ref(null)
-const form = useForm({ name: '' })
+const form = useForm({ name: '', parish_id: null })
+
+const geoStates = ref([])
+const geoMunicipalities = ref([])
+const geoParishes = ref([])
+const selectedStateId = ref(null)
+const selectedMunicipalityId = ref(null)
+
+onMounted(async () => {
+    try {
+        const { data } = await axios.get('/admin/geo/states')
+        geoStates.value = data.states || []
+    } catch {
+        geoStates.value = []
+    }
+})
+
+const onStateChange = async (stateId) => {
+    selectedStateId.value = stateId || null
+    selectedMunicipalityId.value = null
+    form.parish_id = null
+    geoMunicipalities.value = []
+    geoParishes.value = []
+    if (!stateId) return
+    try {
+        const { data } = await axios.get(`/admin/geo/states/${stateId}/municipalities`)
+        geoMunicipalities.value = data.municipalities || []
+    } catch {
+        geoMunicipalities.value = []
+    }
+}
+
+const onMunicipalityChange = async (municipalityId) => {
+    selectedMunicipalityId.value = municipalityId || null
+    form.parish_id = null
+    geoParishes.value = []
+    if (!municipalityId) return
+    try {
+        const { data } = await axios.get(`/admin/geo/municipalities/${municipalityId}/parishes`)
+        geoParishes.value = data.parishes || []
+    } catch {
+        geoParishes.value = []
+    }
+}
 
 const openCreateModal = () => {
     editingCommunity.value = null
     form.reset()
+    form.parish_id = null
+    selectedStateId.value = null
+    selectedMunicipalityId.value = null
+    geoMunicipalities.value = []
+    geoParishes.value = []
     form.clearErrors()
     showModal.value = true
 }
 
-const openEditModal = (community) => {
+const openEditModal = async (community) => {
     editingCommunity.value = community
     form.name = community.name
+    form.parish_id = community.parish_id || null
+    selectedStateId.value = null
+    selectedMunicipalityId.value = null
+    geoMunicipalities.value = []
+    geoParishes.value = []
     form.clearErrors()
     showModal.value = true
+
+    if (community.parish_id) {
+        try {
+            const { data } = await axios.get(`/admin/geo/parishes/${community.parish_id}`)
+            if (data.state_id) {
+                selectedStateId.value = data.state_id
+                const mRes = await axios.get(`/admin/geo/states/${data.state_id}/municipalities`)
+                geoMunicipalities.value = mRes.data.municipalities || []
+            }
+            if (data.municipality_id) {
+                selectedMunicipalityId.value = data.municipality_id
+                const pRes = await axios.get(`/admin/geo/municipalities/${data.municipality_id}/parishes`)
+                geoParishes.value = pRes.data.parishes || []
+            }
+        } catch {
+            // No bloquear edición si falla la hidratación geográfica
+        }
+    }
 }
 
 const closeModal = () => {
@@ -272,7 +344,7 @@ const toggleCommunity = (community) => {
                 <div
                     v-for="c in communities.data"
                     :key="c.id"
-                    class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-slate-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:border-slate-300"
+                    class="bg-white p-2 sm:p-2 rounded-2xl shadow-sm border-2 border-slate-100 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:border-slate-300"
                     :class="!c.is_active ? 'opacity-85' : ''"
                 >
                     <!-- Info Principal -->
@@ -296,6 +368,16 @@ const toggleCommunity = (community) => {
                                 <span class="flex items-center gap-1.5">
                                     <i class="fas fa-user-graduate opacity-50"></i>
                                     {{ c.students_count ?? 0 }} {{ (c.students_count ?? 0) === 1 ? 'estudiante' : 'estudiantes' }}
+                                </span>
+                                <span v-if="c.parish" class="flex items-center gap-1.5 text-primary-600">
+                                    <i class="fas fa-map opacity-70"></i>
+                                    {{ c.parish.name }}
+                                    <template v-if="c.parish.municipality"> · {{ c.parish.municipality.name }}</template>
+                                    <template v-if="c.parish.municipality?.state"> ({{ c.parish.municipality.state.name }})</template>
+                                </span>
+                                <span v-else class="flex items-center gap-1.5 text-slate-400">
+                                    <i class="fas fa-globe opacity-60"></i>
+                                    Global (todas las parroquias)
                                 </span>
                             </div>
                         </div>
@@ -387,6 +469,42 @@ const toggleCommunity = (community) => {
                 </div>
 
                 <form @submit.prevent="submit" class="space-y-5">
+                    <div class="space-y-2">
+                        <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                            Parroquia (Opcional — vacío para Global)
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <select
+                                :value="selectedStateId || ''"
+                                @change="onStateChange($event.target.value ? Number($event.target.value) : null)"
+                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none"
+                            >
+                                <option value="">Estado...</option>
+                                <option v-for="s in geoStates" :key="s.id" :value="s.id">{{ s.name }}</option>
+                            </select>
+                            <select
+                                :value="selectedMunicipalityId || ''"
+                                :disabled="!selectedStateId"
+                                @change="onMunicipalityChange($event.target.value ? Number($event.target.value) : null)"
+                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none disabled:opacity-50"
+                            >
+                                <option value="">Municipio...</option>
+                                <option v-for="m in geoMunicipalities" :key="m.id" :value="m.id">{{ m.name }}</option>
+                            </select>
+                            <select
+                                v-model="form.parish_id"
+                                :disabled="!selectedMunicipalityId"
+                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none disabled:opacity-50"
+                            >
+                                <option :value="null">Parroquia...</option>
+                                <option v-for="p in geoParishes" :key="p.id" :value="p.id">{{ p.name }}</option>
+                            </select>
+                        </div>
+                        <p v-if="form.errors.parish_id" class="text-xs text-red-500 font-bold ml-1">
+                            {{ form.errors.parish_id }}
+                        </p>
+                    </div>
+
                     <div class="space-y-1.5">
                         <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
                             Nombre de la Comunidad o Sector <span class="text-red-500">*</span>

@@ -13,6 +13,7 @@ const props = defineProps({
     lapses: { type: Array, default: () => [] },
     schoolYears: { type: Array, default: () => [] },
     openLapseId: { type: Number, default: null },
+    unassignedSubjectsCount: { type: Number, default: 0 },
 })
 
 const selectedYearId = ref(props.activeYear?.id)
@@ -159,6 +160,35 @@ function changeYear() {
         subtitle="Supervisión y registro de calificaciones por asignatura"
     >
         <div class="space-y-5 max-w-7xl mx-auto">
+            <!-- Banner informativo de materias sin docente asignado -->
+            <div
+                v-if="unassignedSubjectsCount > 0"
+                class="rounded-2xl p-4 bg-[var(--status-warning-soft)] border border-[#FFC107]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#FFC107]/20 text-[var(--status-warning-text)] flex items-center justify-center shrink-0">
+                        <i class="fas fa-user-clock text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-extrabold text-[var(--status-warning-text)] uppercase tracking-wider">
+                            Docentes pendientes por asignar ({{ unassignedSubjectsCount }})
+                        </p>
+                        <p class="text-xs font-medium text-main mt-0.5">
+                            Todavía faltan {{ unassignedSubjectsCount }} materia(s) o grupo(s) por asignar docente en este período. Notifica al responsable de Carga Académica.
+                        </p>
+                    </div>
+                </div>
+                <!--
+                <Link
+                    v-if="$can('academic_load.view')"
+                    href="/admin/academic-loads"
+                    class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[#FFC107]/40 text-xs font-extrabold text-[var(--status-warning-text)] hover:opacity-90 transition-all shrink-0 text-center"
+                >
+                    Ir a Carga Académica
+                </Link>
+                -->
+            </div>
+
             <!-- Filters Bar (Compact Dedicated Card) -->
             <div class="card-modern rounded-2xl p-4 sm:p-5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
@@ -338,7 +368,7 @@ function changeYear() {
                         <div class="flex items-center justify-between gap-2 mb-3">
                             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[var(--inst-primary-soft)] text-inst rounded-lg text-[10px] font-bold uppercase tracking-wider">
                                 <i class="fas fa-users opacity-70"></i>
-                                {{ load.section?.grade_level?.name }} — Sec. {{ load.section?.name }}
+                                {{ load.section?.grade_level?.name }} — {{ load.is_creation_group ? `Grupo: ${load.section?.name}` : `Sec. ${load.section?.name}` }}
                             </div>
                             <span class="text-[11px] font-semibold text-muted tabular-nums">
                                 {{ load.students_count }} Estudiantes
@@ -404,7 +434,7 @@ function changeYear() {
                             <Link
                                 v-for="lapse in lapses"
                                 :key="lapse.id"
-                                :href="`/grades/${load.section_id}/${load.subject_id}/${lapse.id}`"
+                                :href="load.is_creation_group ? `/grades/creation-group/${load.creation_group_id}/${lapse.id}` : `/grades/${load.section_id}/${load.subject_id}/${lapse.id}`"
                                 class="flex flex-col items-center py-2 px-1 rounded-xl border transition-all duration-200"
                                 :class="lapse.is_open
                                     ? 'border-[#28A745]/30 bg-[var(--status-success-soft)] text-[var(--status-success-text)] hover:border-[#28A745]/60'

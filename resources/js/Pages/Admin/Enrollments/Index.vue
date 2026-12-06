@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { router, useForm, Link } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import Modal from '@/Components/UI/Modal.vue'
+import AutoEnrollModal from './Partials/AutoEnrollModal.vue'
 import Swal from 'sweetalert2'
 
 const props = defineProps({
@@ -28,7 +29,17 @@ const form = useForm({
 
 const showStatusModal = ref(false)
 const showTransferModal = ref(false)
+const showAutoEnrollModal = ref(false)
 const targetEnrollment = ref(null)
+
+const selectedGradeLevelName = computed(() => {
+    const g = (props.gradeLevels || []).find(item => String(item.id) === String(gradeLevelId.value))
+    return g ? g.name : ''
+})
+
+function onAutoEnrolled() {
+    router.reload({ preserveScroll: true })
+}
 
 const statusForm = useForm({
     status: 'active'
@@ -174,6 +185,16 @@ function destroy(id) {
             <!-- Action & Filter Row -->
             <div class="flex flex-col lg:flex-row gap-4 items-center justify-end">
                 <div v-if="activeYear" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+                    <button
+                        v-if="$can('enrollments.create') && gradeLevelId && sections.length > 0 && availableStudents.length > 0"
+                        type="button"
+                        @click="showAutoEnrollModal = true"
+                        class="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                    >
+                        <i class="fas fa-magic"></i>
+                        Matriculación Automática
+                    </button>
+
                     <Link
                         v-if="$can('students.create')"
                         href="/admin/students/create"
@@ -477,5 +498,13 @@ function destroy(id) {
                 </form>
             </div>
         </Modal>
+
+        <AutoEnrollModal
+            :show="showAutoEnrollModal"
+            :grade-level-id="gradeLevelId"
+            :grade-level-name="selectedGradeLevelName"
+            @close="showAutoEnrollModal = false"
+            @enrolled="onAutoEnrolled"
+        />
     </AppLayout>
 </template>

@@ -9,6 +9,7 @@ use App\Models\GradeLevel;
 use App\Models\Lapse;
 use App\Models\SchoolYear;
 use App\Models\Section;
+use App\Models\Subject;
 use App\Models\SubjectDebt;
 use App\Enums\EnrollmentType;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,94 @@ final class PromotionService
         ];
     }
 
+    /**
+     * Calcula el avance de carga de notas del año escolar según las materias del Pensum asignado.
+     *
+     * @return array<string, mixed>
+     */
+    public function getGradeCompletionSummary(SchoolYear $year): array
+    {
+        $year->loadMissing('lapses');
+        $lapses = $year->lapses->sortBy('number')->values();
+
+        $sections = Section::where('school_year_id', $year->id)
+            ->with('gradeLevel:id,name,order_num')
+            ->get()
+            ->sortBy(fn (Section $s) => sprintf('%03d-%s', $s->gradeLevel?->order_num ?? 0, $s->name))
+            ->values();
+
+        $studentCountsBySection = DB::table('enrollments')
+            ->where('school_year_id', $year->id)
+            ->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+            ->selectRaw('section_id, COUNT(*) as total')
+            ->groupBy('section_id')
+            ->pluck('total', 'section_id');
+
+        $subjectsByGrade = Subject::query()
+            ->when($year->study_plan_id, fn ($q) => $q->where('study_plan_id', $year->study_plan_id))
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->groupBy('grade_level_id');
+
+        $gradeCounts = DB::table('grades')
+            ->join('enrollments', 'enrollments.id', '=', 'grades.enrollment_id')
+            ->where('enrollments.school_year_id', $year->id)
+            ->where('enrollments.status', '!=', EnrollmentStatus::WITHDRAWN->value)
+            ->whereNotNull('grades.score')
+            ->selectRaw('enrollments.section_id, grades.subject_id, grades.lapse_id, COUNT(*) as total')
+            ->groupBy('enrollments.section_id', 'grades.subject_id', 'grades.lapse_id')
+            ->get()
+            ->mapWithKeys(fn ($r) => ["{$r->section_id}|{$r->subject_id}|{$r->lapse_id}" => (int) $r->total]);
+
+        $expected = 0;
+        $loaded = 0;
+        $missingItems = [];
+
+        foreach ($sections as $section) {
+            $stuCount = (int) ($studentCountsBySection[$section->id] ?? 0);
+            if ($stuCount === 0) {
+                continue;
+            }
+
+            $gradeSubjects = $subjectsByGrade->get($section->grade_level_id, collect());
+            foreach ($gradeSubjects as $subject) {
+                foreach ($lapses as $lapse) {
+                    $key = "{$section->id}|{$subject->id}|{$lapse->id}";
+                    $actual = min($stuCount, (int) ($gradeCounts[$key] ?? 0));
+
+                    $expected += $stuCount;
+                    $loaded += $actual;
+
+                    if ($actual < $stuCount) {
+                        $missingItems[] = [
+                            'section_id'        => $section->id,
+                            'section_name'      => $section->name,
+                            'grade_level'       => $section->gradeLevel?->name ?? '—',
+                            'subject_id'        => $subject->id,
+                            'subject_name'      => $subject->name,
+                            'lapse_id'          => $lapse->id,
+                            'lapse_name'        => $lapse->name,
+                            'loaded'            => $actual,
+                            'expected'          => $stuCount,
+                            'missing'           => $stuCount - $actual,
+                            'is_creation_group' => str_contains(mb_strtolower($subject->name), 'grupos de creación'),
+                        ];
+                    }
+                }
+            }
+        }
+
+        return [
+            'expected'      => $expected,
+            'loaded'        => $loaded,
+            'missing_count' => max(0, $expected - $loaded),
+            'percentage'    => $expected > 0 ? round(($loaded / $expected) * 100, 1) : 100.0,
+            'is_complete'   => $expected > 0 ? ($loaded >= $expected) : true,
+            'missing_items' => $missingItems,
+        ];
+    }
+
     private function validatePreConditions(SchoolYear $current): void
     {
         if ($current->is_closed) {
@@ -88,6 +177,13 @@ final class PromotionService
 
         if ($openLapses > 0) {
             throw new \RuntimeException('Hay lapsos aún abiertos. Ciérrelos primero.');
+        }
+
+        $summary = $this->getGradeCompletionSummary($current);
+        if (!$summary['is_complete']) {
+            throw new \RuntimeException(
+                "No se puede cerrar y promover el año escolar: faltan {$summary['missing_count']} calificación(es) por cargar en el pensum asignado."
+            );
         }
     }
 

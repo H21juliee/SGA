@@ -645,7 +645,7 @@ function submit() {
                 <div 
                     v-for="student in students.data" 
                     :key="student.id"
-                    class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:border-slate-300"
+                    class="bg-white p-2 sm:p-2 rounded-2xl shadow-sm border-2 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group hover:border-slate-300"
                     :class="[
                         student.status === 'regular' ? 'border-slate-100' : 'border-slate-100 opacity-90'
                     ]"
@@ -715,6 +715,14 @@ function submit() {
                             >
                                 <i class="fas fa-folder-open text-[11px]"></i>
                             </Link>
+                            <a
+                                :href="`/admin/students/${student.id}/ficha-pdf`"
+                                target="_blank"
+                                class="w-9 h-9 rounded-lg bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 hover:shadow-sm transition-all border border-slate-200 flex items-center justify-center"
+                                title="Imprimir / Ver Ficha de Inscripción (PDF Oficio)"
+                            >
+                                <i class="fas fa-file-pdf text-[11px]"></i>
+                            </a>
                             <!-- Oculto: la edición completa del estudiante se realiza desde su ficha/expediente
                             <button v-if="$can('students.edit')" @click="openEditModal(student)" 
                                 class="w-9 h-9 rounded-lg bg-white text-slate-500 hover:text-primary-600 hover:bg-primary-50 hover:border-primary-200 hover:shadow-sm transition-all border border-slate-200 flex items-center justify-center"

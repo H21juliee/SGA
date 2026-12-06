@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Models\AcademicLoad;
+use App\Models\CreationGroup;
 use Illuminate\Support\Facades\Auth;
 
 trait ValidatesTeacherLoad
@@ -41,6 +42,40 @@ trait ValidatesTeacherLoad
 
         // Si es Admin, SuperAdmin u otro rol, se asume que los middlewares
         // (permission:grades.view, etc) ya hicieron su trabajo, así que lo dejamos pasar.
+        return true;
+    }
+
+    /**
+     * Verifica acceso por carga regular de sección o por pertenencia a un Grupo de Creación del docente.
+     */
+    protected function authorizeEnrollmentLoad($enrollmentId, $subjectId, $sectionId): bool
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            abort(403, 'No autorizado.');
+        }
+
+        if ($user->hasRole('Docente')) {
+            $hasRegular = AcademicLoad::where('teacher_id', $user->id)
+                ->where('section_id', $sectionId)
+                ->where('subject_id', $subjectId)
+                ->exists();
+
+            if ($hasRegular) {
+                return true;
+            }
+
+            $hasGroup = CreationGroup::where('teacher_id', $user->id)
+                ->where('subject_id', $subjectId)
+                ->whereHas('enrollments', fn ($q) => $q->where('enrollments.id', $enrollmentId))
+                ->exists();
+
+            if (!$hasGroup) {
+                abort(403, 'No tienes carga académica ni grupo de creación asignado para este estudiante y materia.');
+            }
+        }
+
         return true;
     }
 }

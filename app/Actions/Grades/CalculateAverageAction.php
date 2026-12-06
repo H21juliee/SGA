@@ -82,10 +82,17 @@ final class CalculateAverageAction
      */
     public function getFailedSubjects(Enrollment $enrollment)
     {
-        $section = $enrollment->section()->with('gradeLevel')->first();
-        // Solo materias numéricas pueden aplazarse
+        $enrollment->loadMissing(['section.gradeLevel', 'schoolYear']);
+        $section = $enrollment->section;
+        $studyPlanId = $enrollment->schoolYear?->study_plan_id;
+
+        // Solo materias numéricas que afecten promoción pueden aplazarse
         $subjects = Subject::where('grade_level_id', $section->grade_level_id)
+            ->when($studyPlanId, fn ($q) => $q->where('study_plan_id', $studyPlanId))
             ->where('grading_type', 'numeric')
+            ->where('affects_promotion', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
             ->get();
         $failedSubjects = collect();
 

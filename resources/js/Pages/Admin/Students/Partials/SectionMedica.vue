@@ -394,5 +394,95 @@ function validateWeight(val) {
                 </select>
             </div>
         </div>
+
+        <!-- 5. Dificultades de Aprendizaje, Psicopedagogía, Historia Hospitalaria y Carnet -->
+        <div class="bg-white border-2 border-slate-100 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+            <h4 class="text-xs font-black text-slate-700 uppercase tracking-wider border-b border-slate-100 pb-2">
+                <i class="fas fa-notes-medical mr-1.5 text-rose-500"></i> Atención Especializada y Seguimiento Médico (Ficha Oficial)
+            </h4>
+
+            <!-- Dificultades de aprendizaje -->
+            <div class="space-y-2.5">
+                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                    ¿Presenta dificultades en el aprendizaje? (Marque si aplica)
+                </label>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-for="diff in ['Lenguaje', 'Auditivos', 'Motrices', 'Intelectuales', 'Emocionales', 'Otras']"
+                        :key="diff"
+                        type="button"
+                        @click="(() => { if (!Array.isArray(form.profile.learning_difficulties)) form.profile.learning_difficulties = []; const i = form.profile.learning_difficulties.indexOf(diff); if (i > -1) form.profile.learning_difficulties.splice(i, 1); else form.profile.learning_difficulties.push(diff); })()"
+                        :class="(form.profile.learning_difficulties || []).includes(diff) ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                        class="px-3.5 py-2 rounded-xl border text-xs font-black uppercase transition-all"
+                    >
+                        {{ diff }}
+                    </button>
+                </div>
+                <input
+                    v-if="(form.profile.learning_difficulties || []).length > 0"
+                    v-model="form.profile.learning_difficulties_detail"
+                    @input="form.profile.learning_difficulties_detail = ($event.target.value || '').toUpperCase()"
+                    type="text"
+                    placeholder="ESPECIFIQUE CUÁL DIFICULTAD..."
+                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-slate-800 text-xs font-bold uppercase outline-none"
+                />
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3">
+                    <span class="text-xs font-black text-slate-700 uppercase">¿Asiste a consulta psicopedagógica?</span>
+                    <div class="flex gap-1.5">
+                        <button type="button" @click="form.profile.attends_psychopedagogy = true" :class="form.profile.attends_psychopedagogy ? 'bg-primary-600 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">Sí</button>
+                        <button type="button" @click="form.profile.attends_psychopedagogy = false" :class="!form.profile.attends_psychopedagogy ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">No</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3">
+                    <span class="text-xs font-black text-slate-700 uppercase">¿Presenta informe médico / especialista?</span>
+                    <div class="flex gap-1.5">
+                        <button type="button" @click="form.profile.has_specialist_report = true" :class="form.profile.has_specialist_report ? 'bg-primary-600 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">Sí</button>
+                        <button type="button" @click="form.profile.has_specialist_report = false" :class="!form.profile.has_specialist_report ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">No</button>
+                    </div>
+                </div>
+
+                <!-- Historia médica en hospital -->
+                <div class="space-y-2 bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-slate-700 uppercase">¿Tiene historia médica en el hospital?</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" @click="form.profile.has_hospital_history = true" :class="form.profile.has_hospital_history ? 'bg-primary-600 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">Sí</button>
+                            <button type="button" @click="form.profile.has_hospital_history = false; form.profile.hospital_history_number = ''" :class="!form.profile.has_hospital_history ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">No</button>
+                        </div>
+                    </div>
+                    <input
+                        v-if="form.profile.has_hospital_history"
+                        v-model="form.profile.hospital_history_number"
+                        @input="form.profile.hospital_history_number = ($event.target.value || '').toUpperCase()"
+                        type="text"
+                        placeholder="N° DE HISTORIA MÉDICA"
+                        class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold uppercase outline-none"
+                    />
+                </div>
+
+                <!-- Carnet de discapacidad -->
+                <div class="space-y-2 bg-slate-50 border-2 border-slate-200 rounded-2xl p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black text-slate-700 uppercase">¿Tiene carnet de discapacidad?</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" @click="form.profile.has_disability_card = true" :class="form.profile.has_disability_card ? 'bg-primary-600 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">Sí</button>
+                            <button type="button" @click="form.profile.has_disability_card = false; form.profile.disability_card_number = ''" :class="!form.profile.has_disability_card ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'" class="px-3 py-1 rounded-xl text-xs font-black uppercase border border-slate-200">No</button>
+                        </div>
+                    </div>
+                    <input
+                        v-if="form.profile.has_disability_card"
+                        v-model="form.profile.disability_card_number"
+                        @input="form.profile.disability_card_number = ($event.target.value || '').toUpperCase()"
+                        type="text"
+                        placeholder="N° DE CARNET DE DISCAPACIDAD"
+                        class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold uppercase outline-none"
+                    />
+                </div>
+            </div>
+        </div>
     </div>
 </template>

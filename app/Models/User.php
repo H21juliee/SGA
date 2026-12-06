@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -58,6 +59,20 @@ class User extends Authenticatable
     public function securityQuestions(): HasMany
     {
         return $this->hasMany(SecurityQuestion::class);
+    }
+
+    public function teacherGradeLevels(): BelongsToMany
+    {
+        return $this->belongsToMany(GradeLevel::class, 'teacher_grade_levels', 'user_id', 'grade_level_id')
+            ->withTimestamps();
+    }
+
+    public function teacherGradeLevelIds(): array
+    {
+        return $this->teacherGradeLevels()
+            ->pluck('grade_levels.id')
+            ->map(fn ($id) => (int) $id)
+            ->toArray();
     }
 
     public function coordinatedGradeLevels(): HasMany

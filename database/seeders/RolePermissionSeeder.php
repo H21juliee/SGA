@@ -15,7 +15,7 @@ class RolePermissionSeeder extends Seeder
         $permissions = [
             'students.view', 'students.create', 'students.edit', 'students.delete', 'students.import',
             'enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.delete', 'enrollments.update_status', 'enrollments.transfer',
-            'attendance.view', 'attendance.manage', 'attendance.lock',
+            'attendance.view', 'attendance.manage', 'attendance.lock', 'attendance.coordinate',
             'grades.view', 'grades.edit',
             'revisions.view', 'revisions.edit',
             'council.view', 'council.manage', 'council.batch_update',
@@ -23,7 +23,7 @@ class RolePermissionSeeder extends Seeder
             'sections.view', 'sections.manage',
             'subjects.view', 'subjects.manage', 'subjects.import',
             'academic_load.view', 'academic_load.manage', 'academic_load.assign',
-            'reports.generate',
+            'reports.generate', 'reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines',
             'teachers.import',
             'users.view', 'users.manage', 'users.reset_password',
             'roles.view', 'roles.manage',
@@ -58,7 +58,7 @@ class RolePermissionSeeder extends Seeder
             'students.view', 'students.create', 'students.edit', 'students.delete', 'students.import',
             'enrollments.update_status', 'enrollments.transfer',
             'enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.delete',
-            'attendance.view', 'attendance.manage', 'attendance.lock',
+            'attendance.view', 'attendance.manage', 'attendance.lock', 'attendance.coordinate',
             'grades.view',
             'revisions.view',
             'school_years.view',
@@ -66,7 +66,7 @@ class RolePermissionSeeder extends Seeder
             'subjects.view', 'subjects.manage',
             'academic_load.view', 'academic_load.manage', 'academic_load.assign',
             'school_years.manage', 'school_years.toggle', 'school_years.promote', 'school_years.toggle_lapse', 'academic_load.assign',
-            'reports.generate'
+            'reports.generate', 'reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines',
         ]);
 
         // Inscripción (Mesa de recepción de recaudos y registro de nuevos estudiantes)
@@ -82,7 +82,10 @@ class RolePermissionSeeder extends Seeder
             'enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.update_status', 'enrollments.transfer',
             'sections.view',
             'school_years.view',
-            // 'reports.generate',
+            'attendance.coordinate',
+            'reports.view',
+            'reports.sabanas',
+            'reports.students_list',
         ]);
     }
 }

@@ -349,7 +349,7 @@ const hasFilters = computed(() => sectionId.value && subjectId.value && lapseId.
                     <div 
                         v-for="(row, idx) in processedRows" 
                         :key="row.grade_id"
-                        class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-slate-100 hover:shadow-md hover:border-slate-300 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                        class="bg-white p-2 sm:p-2 rounded-2xl shadow-sm border-2 border-slate-100 hover:shadow-md hover:border-slate-300 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                     >
                         <!-- Info Estudiante -->
                         <div class="flex items-center gap-4 flex-1">

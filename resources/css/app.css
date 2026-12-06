@@ -376,54 +376,67 @@ body {
 }
 
 /* ==========================================================================
-   Compatibilidad automática en Modo Oscuro para vistas Admin / Import
+   Compatibilidad automática en Modo Oscuro para vistas Admin / Import y Modales
    ========================================================================== */
-html.dark main .bg-white,
-html.dark main .bg-white\/95,
-html.dark main .bg-white\/80,
-html.dark main .bg-white\/70,
-html.dark main .bg-white\/60,
-html.dark main .bg-white\/50 {
+html.dark :where(main, .fixed.inset-0) .bg-white,
+html.dark :where(main, .fixed.inset-0) .bg-white\/95,
+html.dark :where(main, .fixed.inset-0) .bg-white\/90,
+html.dark :where(main, .fixed.inset-0) .bg-white\/80,
+html.dark :where(main, .fixed.inset-0) .bg-white\/70,
+html.dark :where(main, .fixed.inset-0) .bg-white\/60,
+html.dark :where(main, .fixed.inset-0) .bg-white\/50,
+html.dark :where(main, .fixed.inset-0) .bg-white\/40 {
     background-color: var(--ui-bg-surface);
 }
 
-html.dark main .bg-slate-50,
-html.dark main .bg-slate-50\/80,
-html.dark main .bg-slate-100 {
+html.dark :where(main, .fixed.inset-0) .bg-slate-50,
+html.dark :where(main, .fixed.inset-0) .bg-slate-50\/90,
+html.dark :where(main, .fixed.inset-0) .bg-slate-50\/80,
+html.dark :where(main, .fixed.inset-0) .bg-slate-50\/70,
+html.dark :where(main, .fixed.inset-0) .bg-slate-50\/60,
+html.dark :where(main, .fixed.inset-0) .bg-slate-50\/50,
+html.dark :where(main, .fixed.inset-0) .bg-slate-100,
+html.dark :where(main, .fixed.inset-0) .bg-slate-100\/80,
+html.dark :where(main, .fixed.inset-0) .bg-slate-100\/70 {
     background-color: var(--ui-bg-subtle);
 }
 
-html.dark main .text-slate-900,
-html.dark main .text-slate-800,
-html.dark main .text-slate-700 {
+html.dark :where(main, .fixed.inset-0) .text-slate-900,
+html.dark :where(main, .fixed.inset-0) .text-slate-800,
+html.dark :where(main, .fixed.inset-0) .text-slate-700 {
     color: var(--text-primary);
 }
 
-html.dark main .text-slate-600,
-html.dark main .text-slate-500,
-html.dark main .text-slate-400 {
+html.dark :where(main, .fixed.inset-0) .text-slate-600,
+html.dark :where(main, .fixed.inset-0) .text-slate-500,
+html.dark :where(main, .fixed.inset-0) .text-slate-400 {
     color: var(--text-secondary);
 }
 
-html.dark main .border-slate-100,
-html.dark main .border-slate-200,
-html.dark main .border-white\/60,
-html.dark main .border-white\/70 {
+html.dark :where(main, .fixed.inset-0) .border-slate-100,
+html.dark :where(main, .fixed.inset-0) .border-slate-100\/80,
+html.dark :where(main, .fixed.inset-0) .border-slate-100\/60,
+html.dark :where(main, .fixed.inset-0) .border-slate-200,
+html.dark :where(main, .fixed.inset-0) .border-slate-200\/80,
+html.dark :where(main, .fixed.inset-0) .border-slate-200\/60,
+html.dark :where(main, .fixed.inset-0) .border-white\/40,
+html.dark :where(main, .fixed.inset-0) .border-white\/60,
+html.dark :where(main, .fixed.inset-0) .border-white\/70 {
     border-color: var(--ui-border);
 }
 
-html.dark main .divide-slate-100 > :not(:last-child),
-html.dark main .divide-slate-50 > :not(:last-child) {
+html.dark :where(main, .fixed.inset-0) .divide-slate-100 > :not(:last-child),
+html.dark :where(main, .fixed.inset-0) .divide-slate-50 > :not(:last-child) {
     border-color: var(--ui-border-subtle);
 }
 
-html.dark main .text-primary-700,
-html.dark main .text-primary-600,
-html.dark main .text-primary-500 {
+html.dark :where(main, .fixed.inset-0) .text-primary-700,
+html.dark :where(main, .fixed.inset-0) .text-primary-600,
+html.dark :where(main, .fixed.inset-0) .text-primary-500 {
     color: var(--inst-text-bright);
 }
 
-html.dark main .bg-primary-50,
-html.dark main .bg-primary-100 {
+html.dark :where(main, .fixed.inset-0) .bg-primary-50,
+html.dark :where(main, .fixed.inset-0) .bg-primary-100 {
     background-color: var(--inst-primary-soft);
 }

@@ -15,15 +15,22 @@ const searchQuery = ref('')
 const sortOrder = ref('name')
 const debounceTimers = {}
 
+function normalizeScore(rawScore) {
+    if (rawScore === null || rawScore === undefined || rawScore === '') return null
+    const parsed = parseInt(rawScore, 10)
+    return isNaN(parsed) ? null : parsed
+}
+
 // Initialize local state for immediate visual feedback
 const localRows = ref(
     props.enrollments.map(enrollment => {
         const revGrade = enrollment.revision_grades?.[0]
-        const scoreVal = revGrade?.score ?? null
+        const scoreVal = normalizeScore(revGrade?.score)
         return {
             enrollment_id: enrollment.id,
             student_name: `${enrollment.student.last_name}, ${enrollment.student.first_name}`,
             cedula: enrollment.student.cedula,
+            base_definitive: enrollment.base_definitive ?? null,
             score: scoreVal,
             status: revGrade?.status ?? 'pending',
             saving: false,
@@ -39,8 +46,9 @@ watch(() => props.enrollments, (newVal) => {
         const revGrade = enrollment.revision_grades?.[0]
         const local = localRows.value.find(r => r.enrollment_id === enrollment.id)
         if (local && !local.saving && !debounceTimers[local.enrollment_id]) {
-            const scoreVal = revGrade?.score ?? null
+            const scoreVal = normalizeScore(revGrade?.score)
             local.score = scoreVal
+            local.base_definitive = enrollment.base_definitive ?? null
             local.status = revGrade?.status ?? 'pending'
             local.lastSavedScore = scoreVal
         }
@@ -338,9 +346,19 @@ function saveToServer(row) {
                             </div>
                             <div class="min-w-0">
                                 <h3 class="text-sm font-bold text-main truncate">{{ row.student_name }}</h3>
-                                <p class="text-xs font-medium text-muted mt-0.5 flex items-center gap-1.5">
-                                    <i class="fas fa-id-card opacity-60"></i> {{ row.cedula || 'Sin Cédula' }}
-                                </p>
+                                <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                    <p class="text-xs font-medium text-muted flex items-center gap-1.5">
+                                        <i class="fas fa-id-card opacity-60"></i> {{ row.cedula || 'Sin Cédula' }}
+                                    </p>
+                                    <span
+                                        v-if="row.base_definitive !== null && row.base_definitive !== undefined"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[var(--status-warning-soft)] border border-[#FFC107]/40 text-xs font-extrabold text-[var(--status-warning-text)] tabular-nums shadow-sm"
+                                        title="Definitiva promedio de los 3 lapsos"
+                                    >
+                                        <i class="fas fa-calculator text-[10px] opacity-80"></i>
+                                        Def. Base: {{ Number(row.base_definitive).toFixed(2) }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
                         
@@ -387,6 +405,8 @@ function saveToServer(row) {
                                     @keyup.enter="onBlurOrChange(row)"
                                     :disabled="isClosed || !$can('revisions.edit')"
                                     type="number" 
+                                    step="1"
+                                    inputmode="numeric"
                                     min="1" 
                                     max="20"
                                     class="w-full h-full border rounded-xl text-center text-base font-extrabold tabular-nums focus:ring-0 outline-none transition-all disabled:opacity-60"

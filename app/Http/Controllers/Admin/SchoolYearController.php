@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SchoolYear;
+use App\Models\StudyPlan;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,22 +22,36 @@ class SchoolYearController extends Controller implements \Illuminate\Routing\Con
         new \Illuminate\Routing\Controllers\Middleware('permission:school_years.toggle_lapse', only: ['toggleLapse']),
         ];
     }
-    public function index()
+    public function index(\App\Services\PromotionService $promotionService)
     {
-        $years = SchoolYear::with('lapses')->orderByDesc('start_date')->get();
+        $years = SchoolYear::with(['lapses', 'studyPlan'])->orderByDesc('start_date')->get()
+            ->map(function (SchoolYear $year) use ($promotionService) {
+                if ($year->is_active && !$year->is_closed) {
+                    $year->setAttribute('grade_summary', $promotionService->getGradeCompletionSummary($year));
+                }
+                return $year;
+            });
+
+        $studyPlans = StudyPlan::orderByDesc('is_active')->orderBy('code')->get(['id', 'code', 'name', 'is_active']);
 
         return Inertia::render('Admin/SchoolYears/Index', [
-            'years' => $years,
+            'years'      => $years,
+            'studyPlans' => $studyPlans,
         ]);
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:50|unique:school_years,name',
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after:start_date',
+            'name'          => 'required|string|max:50|unique:school_years,name',
+            'start_date'    => 'required|date',
+            'end_date'      => 'required|date|after:start_date',
+            'study_plan_id' => 'nullable|integer|exists:study_plans,id',
         ]);
+
+        if (empty($validated['study_plan_id'])) {
+            $validated['study_plan_id'] = StudyPlan::where('is_active', true)->value('id');
+        }
 
         $year = SchoolYear::create($validated);
 
@@ -59,12 +74,13 @@ class SchoolYearController extends Controller implements \Illuminate\Routing\Con
     public function update(Request $request, SchoolYear $schoolYear)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:50|unique:school_years,name,' . $schoolYear->id,
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after:start_date',
+            'name'          => 'required|string|max:50|unique:school_years,name,' . $schoolYear->id,
+            'start_date'    => 'required|date',
+            'end_date'      => 'required|date|after:start_date',
+            'study_plan_id' => 'nullable|integer|exists:study_plans,id',
         ]);
 
-        $before = $schoolYear->only(['name', 'start_date', 'end_date']);
+        $before = $schoolYear->only(['name', 'start_date', 'end_date', 'study_plan_id']);
         $schoolYear->update($validated);
         $diff = $this->diffProperties($before, $validated);
 
@@ -133,6 +149,12 @@ class SchoolYearController extends Controller implements \Illuminate\Routing\Con
         ]);
 
         $nextYear = SchoolYear::findOrFail($validated['next_school_year_id']);
+
+        if (!$nextYear->study_plan_id) {
+            $nextYear->update([
+                'study_plan_id' => $school_year->study_plan_id ?: StudyPlan::where('is_active', true)->value('id'),
+            ]);
+        }
 
         try {
             $result = $promotionService->promoteAll($school_year, $nextYear);

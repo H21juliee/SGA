@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import { Link, router } from '@inertiajs/vue3'
 
@@ -15,7 +15,43 @@ const props = defineProps({
 
 const currentYear = computed(() => props.selectedYear || props.activeYear)
 const schoolYearId = ref(props.filters.school_year_id || currentYear.value?.id || '')
-const gradeLevelId = ref(props.filters.grade_level_id || '')
+const openGrades = ref([])
+
+const groupedSectionsByGrade = computed(() => {
+    const groups = []
+    const map = new Map()
+
+    for (const section of props.sections || []) {
+        const gId = section.grade_level_id || section.grade_level?.id || 'other'
+        if (!map.has(gId)) {
+            const group = {
+                id: gId,
+                name: section.grade_level?.name || 'Sin nivel',
+                sections: [],
+            }
+            map.set(gId, group)
+            groups.push(group)
+        }
+        map.get(gId).sections.push(section)
+    }
+
+    return groups
+})
+
+watch(groupedSectionsByGrade, (groups) => {
+    if (groups.length > 0 && !groups.some(g => openGrades.value.includes(g.id))) {
+        openGrades.value = [groups[0].id]
+    }
+}, { immediate: true })
+
+function toggleGrade(id) {
+    const idx = openGrades.value.indexOf(id)
+    if (idx > -1) {
+        openGrades.value.splice(idx, 1)
+    } else {
+        openGrades.value.push(id)
+    }
+}
 
 // Buscador y ordenamiento
 const searchQuery = ref('')
@@ -71,7 +107,6 @@ function toggleSort(col) {
 function loadFiltered() {
     router.get('/reports', {
         school_year_id: schoolYearId.value,
-        grade_level_id: gradeLevelId.value,
     }, { preserveState: true })
 }
 
@@ -94,7 +129,6 @@ function selectSection(id) {
 
     router.get('/reports', { 
         school_year_id: schoolYearId.value,
-        grade_level_id: gradeLevelId.value,
         section_id: id 
     }, { preserveState: true })
 }
@@ -110,8 +144,8 @@ function downloadBatch() {
 
 <template>
     <AppLayout
-        title="Reportes y Boletas"
-        subtitle="Descarga boletas de calificaciones oficiales y reportes en PDF"
+        title="Documentos PDF"
+        subtitle="Sábanas de calificaciones, listas de estudiantes y boletas en PDF"
     >
         <div class="space-y-5 max-w-7xl mx-auto">
             <!-- Filter Bar -->
@@ -130,22 +164,6 @@ function downloadBatch() {
                                 </option>
                             </select>
                             <i class="fas fa-calendar-alt absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
-                        </div>
-                    </div>
-
-                    <!-- Filtro por Nivel -->
-                    <div class="flex flex-col gap-1 min-w-[190px]">
-                        <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Filtrar por Nivel</label>
-                        <div class="relative">
-                            <select 
-                                v-model="gradeLevelId" 
-                                @change="loadFiltered" 
-                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9"
-                            >
-                                <option value="">Todos los Niveles</option>
-                                <option v-for="lvl in levels" :key="lvl.id" :value="lvl.id">{{ lvl.name }}</option>
-                            </select>
-                            <i class="fas fa-filter absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
                         </div>
                     </div>
             </div>
@@ -184,59 +202,102 @@ function downloadBatch() {
                         <p class="text-xs text-muted mt-1">No se encontraron secciones para este año escolar o filtro de nivel seleccionado.</p>
                     </div>
                     
-                    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <div v-else class="space-y-4">
                         <div
-                            v-for="section in sections"
-                            :key="section.id"
-                            class="card-modern card-kpi rounded-2xl p-5 flex flex-col justify-between group"
+                            v-for="gradeGroup in groupedSectionsByGrade"
+                            :key="gradeGroup.id"
+                            class="card-modern rounded-2xl overflow-hidden"
                         >
-                            <div>
-                                <div class="flex items-start justify-between mb-3.5">
-                                    <div class="w-10 h-10 kpi-icon-primary rounded-xl flex items-center justify-center text-lg">
-                                        <i class="fas fa-layer-group"></i>
+                            <button
+                                type="button"
+                                @click="toggleGrade(gradeGroup.id)"
+                                class="w-full flex items-center justify-between gap-3 p-4 sm:p-5 bg-[var(--ui-bg-surface)] hover:bg-[var(--ui-bg-subtle)] transition-colors cursor-pointer"
+                            >
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-9 h-9 rounded-xl bg-[var(--inst-primary-soft)] text-inst flex items-center justify-center font-extrabold text-base shrink-0">
+                                        {{ gradeGroup.name.charAt(0) }}
                                     </div>
-                                    <span class="px-2.5 py-0.5 rounded-lg bg-[var(--ui-bg-subtle)] text-muted text-[10px] font-bold uppercase tracking-wider border border-[var(--ui-border)]">
-                                        {{ section.grade_level?.name }}
+                                    <h4 class="font-extrabold text-main text-base sm:text-lg truncate">{{ gradeGroup.name }}</h4>
+                                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--ui-bg-subtle)] text-muted border border-[var(--ui-border)] shrink-0">
+                                        {{ gradeGroup.sections.length }} {{ gradeGroup.sections.length === 1 ? 'sección' : 'secciones' }}
                                     </span>
                                 </div>
+                                <i
+                                    class="fas fa-chevron-down text-muted transition-transform duration-300 shrink-0"
+                                    :class="{ 'rotate-180': openGrades.includes(gradeGroup.id) }"
+                                ></i>
+                            </button>
 
-                                <h4 class="text-base font-extrabold text-main group-hover:text-inst transition-colors">
-                                    Sección {{ section.name }}
-                                </h4>
-                                <p class="text-xs font-semibold text-muted mt-0.5 uppercase tracking-wider">
-                                    {{ section.grade_level?.name }}
-                                </p>
+                            <div
+                                class="grid transition-all duration-300 ease-in-out"
+                                :class="openGrades.includes(gradeGroup.id) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                            >
+                                <div class="overflow-hidden">
+                                    <div class="p-4 sm:p-5 border-t border-[var(--ui-border-subtle)] bg-[var(--ui-bg-subtle)]/50 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                                        <div
+                                            v-for="section in gradeGroup.sections"
+                                            :key="section.id"
+                                            class="card-modern card-kpi rounded-2xl p-5 flex flex-col justify-between group"
+                                        >
+                                            <div>
+                                                <div class="flex items-start justify-between mb-3.5">
+                                                    <div class="w-10 h-10 kpi-icon-primary rounded-xl flex items-center justify-center text-lg">
+                                                        <i class="fas fa-layer-group"></i>
+                                                    </div>
+                                                    <span class="px-2.5 py-0.5 rounded-lg bg-[var(--ui-bg-subtle)] text-muted text-[10px] font-bold uppercase tracking-wider border border-[var(--ui-border)]">
+                                                        {{ section.grade_level?.name }}
+                                                    </span>
+                                                </div>
 
-                                <div class="h-px bg-[var(--ui-border-subtle)] w-full my-4"></div>
-                                
-                                <h5 class="text-[10px] font-bold text-muted uppercase tracking-wider mb-2 text-center">Sábanas de Notas</h5>
-                                <div class="flex gap-2 mb-3.5">
-                                    <button 
-                                        v-for="lapse in currentYear.lapses" 
-                                        :key="lapse.id"
-                                        @click="printSabana(section.id, lapse.id)"
-                                        class="flex-1 py-2 bg-[var(--inst-primary-soft)] text-inst hover:bg-[#003399] hover:text-white rounded-xl text-[10px] font-bold uppercase transition-colors cursor-pointer"
-                                    >
-                                        Lapso {{ lapse.number || lapse.order_num }}
-                                    </button>
+                                                <h4 class="text-base font-extrabold text-main group-hover:text-inst transition-colors">
+                                                    Sección {{ section.name }}
+                                                </h4>
+
+                                                <template v-if="$can('reports.sabanas') || $can('reports.generate')">
+                                                    <div class="h-px bg-[var(--ui-border-subtle)] w-full my-3.5"></div>
+
+                                                    <div class="p-3 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] mb-3.5">
+                                                        <div class="flex items-center justify-center gap-1.5 mb-2.5">
+                                                            <i class="fas fa-file-pdf text-rose-500 text-xs"></i>
+                                                            <h5 class="text-[10px] font-black text-main uppercase tracking-wider">Sábanas de Notas</h5>
+                                                        </div>
+                                                        <div class="grid grid-cols-3 gap-2">
+                                                            <button 
+                                                                v-for="lapse in currentYear.lapses" 
+                                                                :key="lapse.id"
+                                                                @click="printSabana(section.id, lapse.id)"
+                                                                class="flex flex-col items-center justify-center gap-1 py-2 px-1.5 bg-[var(--ui-bg-surface)] border border-[#003399]/25 dark:border-[#7BA8FF]/30 text-inst hover:bg-[#003399] hover:text-white hover:border-[#003399] rounded-xl text-[10px] font-black uppercase transition-all shadow-xs hover:shadow-sm cursor-pointer"
+                                                                :title="`Imprimir sábana del Lapso ${lapse.number || lapse.order_num}`"
+                                                            >
+                                                                <i class="fas fa-print text-[11px] opacity-80"></i>
+                                                                <span>Lapso {{ lapse.number || lapse.order_num }}</span>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                            </div>
+
+                                            <div class="space-y-2 mt-2">
+                                                <button 
+                                                    v-if="$can('reports.boletines')"
+                                                    @click="selectSection(section.id)"
+                                                    class="w-full flex items-center justify-center gap-2 py-2.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-main hover:border-[#003399]/30 dark:hover:border-[#7BA8FF]/40 hover:text-inst text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+                                                >
+                                                    <i class="fas fa-users text-xs"></i>
+                                                    Ver Boletines
+                                                </button>
+                                                <button
+                                                    v-if="$can('reports.students_list') || $can('reports.generate')"
+                                                    @click="printStudents(section.id)"
+                                                    class="w-full flex items-center justify-center gap-2 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer"
+                                                >
+                                                    <i class="fas fa-print text-xs"></i>
+                                                    Lista de Estudiantes
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-
-                            <div class="space-y-2">
-                                <button 
-                                    @click="selectSection(section.id)"
-                                    class="w-full flex items-center justify-center gap-2 py-2.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-main hover:border-[#003399]/30 dark:hover:border-[#7BA8FF]/40 hover:text-inst text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer"
-                                >
-                                    <i class="fas fa-users text-xs"></i>
-                                    Ver Estudiantes
-                                </button>
-                                <button
-                                    @click="printStudents(section.id)"
-                                    class="w-full flex items-center justify-center gap-2 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer"
-                                >
-                                    <i class="fas fa-print text-xs"></i>
-                                    Lista de Estudiantes
-                                </button>
                             </div>
                         </div>
                     </div>

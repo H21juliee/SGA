@@ -5,12 +5,14 @@ import axios from 'axios'
 import Swal from 'sweetalert2'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import Modal from '@/Components/UI/Modal.vue'
-import SectionRepresentante from './Partials/SectionRepresentante.vue'
+import SectionPadresRepresentante from './Partials/SectionPadresRepresentante.vue'
 import SectionPrincipal from './Partials/SectionPrincipal.vue'
 import SectionAdicional from './Partials/SectionAdicional.vue'
 import SectionMedica from './Partials/SectionMedica.vue'
 import SectionHabitacion from './Partials/SectionHabitacion.vue'
 import SectionComunidad from './Partials/SectionComunidad.vue'
+import SectionUbicacionResidencia from './Partials/SectionUbicacionResidencia.vue'
+import SectionProblemasLiceo from './Partials/SectionProblemasLiceo.vue'
 import SectionRecaudos from './Partials/SectionRecaudos.vue'
 
 const props = defineProps({
@@ -48,25 +50,41 @@ const studentForm = useForm({
     cedula: '',
     birth_date: '',
     birth_place: '',
+    birth_parish_id: null,
     gender: 'M',
     status: 'regular',
     address: '',
+    address_parish_id: null,
     community_id: '',
     email: '',
     phone_home: '',
     phone_mobile: '',
     guardian_id: null,
+    mother_id: null,
+    father_id: null,
     entry_type: 'new',
     target_grade_level_id: '',
     origin_school: '',
     profile: {
+        representative_reason: '',
+        has_signed_authorization: false,
         lives_with: [],
         family_group_count: null,
+        economic_contributors_count: null,
         religion: '',
         extracurricular_activities: false,
         extracurricular_activities_detail: '',
+        extracurricular_has_certificate: false,
+        interest_groups: [],
         has_canaima: false,
         uses_canteen: false,
+        indigenous_community: '',
+        has_indigenous_id: false,
+        has_relatives_in_school: false,
+        relatives_in_school_detail: '',
+        homework_support_person: '',
+        from_integrated_classroom: false,
+        integrated_classroom_reason: '',
         has_medical_condition: false,
         medical_condition_detail: '',
         has_allergies: false,
@@ -77,6 +95,14 @@ const studentForm = useForm({
         height: '',
         weight: '',
         doctor_visit_frequency: '',
+        learning_difficulties: [],
+        learning_difficulties_detail: '',
+        attends_psychopedagogy: false,
+        has_specialist_report: false,
+        has_hospital_history: false,
+        hospital_history_number: '',
+        has_disability_card: false,
+        disability_card_number: '',
         housing_type: '',
         housing_tenure: '',
         housing_condition: '',
@@ -86,9 +112,17 @@ const studentForm = useForm({
         additional_services: '',
         community_name: '',
         belongs_to_communal_council: false,
+        communal_council_member_name: '',
+        communal_council_phone: '',
         functioning_services: [],
         services_quality: '',
         community_institutions: [],
+        social_missions: [],
+        community_cultural_activities: '',
+        community_facilities: [],
+        school_problems: [],
+        school_problems_other: '',
+        observations: '',
         documents_consignment: [],
     },
 })
@@ -97,6 +131,8 @@ const guardianSearchCedula = ref('')
 const searchingGuardian = ref(false)
 const guardianNotFound = ref(false)
 const selectedGuardian = ref(props.student.guardian || null)
+const selectedMother = ref(props.student.mother || null)
+const selectedFather = ref(props.student.father || null)
 
 const showGuardianModal = ref(false)
 const guardianFormErrors = ref({})
@@ -258,27 +294,46 @@ function openEditStudentModal() {
     studentForm.cedula = props.student.cedula || ''
     studentForm.birth_date = props.student.birth_date ? props.student.birth_date.split('T')[0] : ''
     studentForm.birth_place = props.student.birth_place || ''
+    studentForm.birth_parish_id = props.student.birth_parish_id || null
     studentForm.gender = props.student.gender || 'M'
     studentForm.status = props.student.status || 'regular'
     studentForm.address = props.student.address || ''
+    studentForm.address_parish_id = props.student.address_parish_id || null
     studentForm.community_id = props.student.community_id || ''
     studentForm.email = props.student.email || ''
     studentForm.phone_home = props.student.phone_home || ''
     studentForm.phone_mobile = props.student.phone_mobile || ''
     studentForm.guardian_id = props.student.guardian_id || null
+    studentForm.mother_id = props.student.mother_id || null
+    studentForm.father_id = props.student.father_id || null
+    selectedGuardian.value = props.student.guardian || null
+    selectedMother.value = props.student.mother || null
+    selectedFather.value = props.student.father || null
     studentForm.entry_type = props.student.entry_type || 'new'
     studentForm.target_grade_level_id = props.student.target_grade_level_id || props.gradeLevels?.[0]?.id || ''
     studentForm.origin_school = props.student.origin_school || ''
 
     const p = props.student.profile || {}
     studentForm.profile = {
+        representative_reason: p.representative_reason || '',
+        has_signed_authorization: Boolean(p.has_signed_authorization),
         lives_with: p.lives_with ? [...p.lives_with] : [],
         family_group_count: p.family_group_count ?? null,
+        economic_contributors_count: p.economic_contributors_count ?? null,
         religion: p.religion || '',
         extracurricular_activities: Boolean(p.extracurricular_activities),
         extracurricular_activities_detail: p.extracurricular_activities_detail || '',
+        extracurricular_has_certificate: Boolean(p.extracurricular_has_certificate),
+        interest_groups: p.interest_groups ? [...p.interest_groups] : [],
         has_canaima: Boolean(p.has_canaima),
         uses_canteen: Boolean(p.uses_canteen),
+        indigenous_community: p.indigenous_community || '',
+        has_indigenous_id: Boolean(p.has_indigenous_id),
+        has_relatives_in_school: Boolean(p.has_relatives_in_school),
+        relatives_in_school_detail: p.relatives_in_school_detail || '',
+        homework_support_person: p.homework_support_person || '',
+        from_integrated_classroom: Boolean(p.from_integrated_classroom),
+        integrated_classroom_reason: p.integrated_classroom_reason || '',
         has_medical_condition: Boolean(p.has_medical_condition),
         medical_condition_detail: p.medical_condition_detail || '',
         has_allergies: Boolean(p.has_allergies),
@@ -289,6 +344,14 @@ function openEditStudentModal() {
         height: p.height || '',
         weight: p.weight || '',
         doctor_visit_frequency: p.doctor_visit_frequency || '',
+        learning_difficulties: p.learning_difficulties ? [...p.learning_difficulties] : [],
+        learning_difficulties_detail: p.learning_difficulties_detail || '',
+        attends_psychopedagogy: Boolean(p.attends_psychopedagogy),
+        has_specialist_report: Boolean(p.has_specialist_report),
+        has_hospital_history: Boolean(p.has_hospital_history),
+        hospital_history_number: p.hospital_history_number || '',
+        has_disability_card: Boolean(p.has_disability_card),
+        disability_card_number: p.disability_card_number || '',
         housing_type: p.housing_type || '',
         housing_tenure: p.housing_tenure || '',
         housing_condition: p.housing_condition || '',
@@ -298,9 +361,17 @@ function openEditStudentModal() {
         additional_services: p.additional_services || '',
         community_name: p.community_name || '',
         belongs_to_communal_council: Boolean(p.belongs_to_communal_council),
+        communal_council_member_name: p.communal_council_member_name || '',
+        communal_council_phone: p.communal_council_phone || '',
         functioning_services: p.functioning_services ? [...p.functioning_services] : [],
         services_quality: p.services_quality || '',
         community_institutions: p.community_institutions ? [...p.community_institutions] : [],
+        social_missions: p.social_missions ? [...p.social_missions] : [],
+        community_cultural_activities: p.community_cultural_activities || '',
+        community_facilities: p.community_facilities ? [...p.community_facilities] : [],
+        school_problems: p.school_problems ? [...p.school_problems] : [],
+        school_problems_other: p.school_problems_other || '',
+        observations: p.observations || '',
         documents_consignment: p.documents_consignment ? JSON.parse(JSON.stringify(p.documents_consignment)) : [],
     }
 
@@ -387,16 +458,20 @@ function submitStudentEdit() {
         },
         onError: (errs) => {
             const keys = Object.keys(errs)
-            if (keys.some(k => k === 'guardian_id')) {
+            if (keys.some(k => ['guardian_id', 'mother_id', 'father_id'].includes(k))) {
                 editTab.value = 1
-            } else if (keys.some(k => ['first_name', 'last_name', 'cedula', 'birth_date', 'birth_place', 'address', 'community_id', 'nationality', 'phone_mobile', 'phone_home', 'email'].includes(k))) {
+            } else if (keys.some(k => ['first_name', 'last_name', 'cedula', 'birth_date', 'birth_place', 'birth_parish_id', 'nationality', 'phone_mobile', 'phone_home', 'email'].includes(k))) {
                 editTab.value = 2
             } else if (keys.some(k => k.startsWith('profile.extracurricular') || k.startsWith('profile.lives_with') || k.startsWith('profile.family_group_count'))) {
                 editTab.value = 3
             } else if (keys.some(k => k.startsWith('profile.medical') || k.startsWith('profile.allergies') || k.startsWith('profile.blood_type') || k.startsWith('profile.height') || k.startsWith('profile.weight'))) {
                 editTab.value = 4
-            } else if (keys.some(k => k.startsWith('profile.housing') || k.startsWith('profile.community') || k.startsWith('profile.has_'))) {
+            } else if (keys.some(k => ['address', 'address_parish_id', 'community_id'].includes(k) || k.startsWith('profile.housing') || k.startsWith('profile.community') || k.startsWith('profile.communal_') || k.startsWith('profile.has_'))) {
                 editTab.value = 5
+            } else if (keys.some(k => k.startsWith('profile.school_problems') || k === 'profile.observations')) {
+                editTab.value = 6
+            } else if (keys.some(k => k.startsWith('profile.documents_consignment'))) {
+                editTab.value = 7
             }
         },
     })
@@ -561,6 +636,24 @@ const fmtScore = (val) => {
     return parseFloat(val).toFixed(2)
 }
 
+const fmtInt = (val) => {
+    if (val === null || val === undefined) return '-'
+    const num = parseFloat(val)
+    if (Number.isNaN(num)) return '-'
+    return Number.isInteger(num) ? String(num) : num.toFixed(2)
+}
+
+const scoreToLiteral = (val) => {
+    if (val === null || val === undefined) return '—'
+    const num = Math.round(parseFloat(val))
+    if (Number.isNaN(num)) return '—'
+    if (num >= 19) return 'A'
+    if (num >= 16) return 'B'
+    if (num >= 13) return 'C'
+    if (num >= 10) return 'D'
+    return 'E'
+}
+
 const calcBaseAverage = (grades) => {
     if (!grades || grades.length === 0) return null
     let sum = 0, count = 0
@@ -631,17 +724,39 @@ const studentStatusMap = {
     >
         <div class="space-y-6 max-w-7xl mx-auto pb-12">
 
-            <!-- Volver / Breadcrumb -->
-            <div class="flex items-center gap-3">
-                <Link href="/admin/students"
-                      class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted font-bold text-xs uppercase tracking-wider hover:text-inst transition-all flex items-center gap-2 group">
-                    <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i> Volver
-                </Link>
-                <nav class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">
-                    <Link href="/admin/students" class="hover:text-inst transition-colors">Directorio</Link>
-                    <i class="fas fa-chevron-right text-[8px]"></i>
-                    <span class="text-main">Expediente</span>
-                </nav>
+            <!-- Volver / Breadcrumb y Acciones PDF -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <Link href="/admin/students"
+                          class="px-4 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted font-bold text-xs uppercase tracking-wider hover:text-inst transition-all flex items-center gap-2 group">
+                        <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform"></i> Volver
+                    </Link>
+                    <nav class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                        <Link href="/admin/students" class="hover:text-inst transition-colors">Directorio</Link>
+                        <i class="fas fa-chevron-right text-[8px]"></i>
+                        <span class="text-main">Expediente</span>
+                    </nav>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <a
+                        :href="`/admin/students/${student.id}/ficha-pdf`"
+                        target="_blank"
+                        class="px-3.5 py-2 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-main hover:text-inst font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2"
+                        title="Abrir Ficha de Inscripción en formato Oficio para imprimir"
+                    >
+                        <i class="fas fa-print"></i>
+                        <span>Imprimir Ficha</span>
+                    </a>
+                    <a
+                        :href="`/admin/students/${student.id}/ficha-pdf?download=1`"
+                        class="px-3.5 py-2 rounded-xl btn-inst text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2"
+                        title="Descargar Ficha de Inscripción en PDF (Oficio)"
+                    >
+                        <i class="fas fa-file-pdf"></i>
+                        <span class="hidden sm:inline">Descargar Ficha</span>
+                    </a>
+                </div>
             </div>
 
             <!-- Profile Card -->
@@ -724,7 +839,12 @@ const studentStatusMap = {
                 </div>
 
                 <!-- Contenido de la Ficha -->
-                <div v-show="isProfileOpen" class="p-6 sm:p-8 space-y-6 bg-white/60">
+                <div
+                    class="grid transition-all duration-300 ease-in-out"
+                    :class="isProfileOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                >
+                    <div class="overflow-hidden">
+                        <div class="p-6 sm:p-8 space-y-6 bg-white/60">
                     <!-- Grid de 4 Bloques -->
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                         <!-- 1. Identidad y Contacto -->
@@ -734,9 +854,9 @@ const studentStatusMap = {
                             </h4>
                             <div class="space-y-1.5 text-xs">
                                 <div><span class="text-slate-400 font-bold">Nacionalidad:</span> <span class="font-bold text-slate-700">{{ student.nationality === 'E' ? 'Extranjera (E)' : 'Venezolana (V)' }}</span></div>
-                                <div><span class="text-slate-400 font-bold">Lugar Nac.:</span> <span class="font-bold text-slate-700">{{ student.birth_place || 'No especificado' }}</span></div>
+                                <div><span class="text-slate-400 font-bold">Lugar Nac.:</span> <span class="font-bold text-slate-700">{{ student.full_birth_place || student.birth_place || 'No especificado' }}</span></div>
                                 <div><span class="text-slate-400 font-bold">Comunidad:</span> <span class="font-bold text-slate-700">{{ student.community?.name || 'No asignada' }}</span></div>
-                                <div><span class="text-slate-400 font-bold">Dirección:</span> <span class="font-bold text-slate-700">{{ student.address || 'No registrada' }}</span></div>
+                                <div><span class="text-slate-400 font-bold">Dirección:</span> <span class="font-bold text-slate-700">{{ student.full_address || student.address || 'No registrada' }}</span></div>
                                 <div><span class="text-slate-400 font-bold">Móvil:</span> <span class="font-bold text-slate-700">{{ student.phone_mobile || '—' }}</span></div>
                                 <div><span class="text-slate-400 font-bold">Fijo:</span> <span class="font-bold text-slate-700">{{ student.phone_home || '—' }}</span></div>
                                 <div><span class="text-slate-400 font-bold">Correo:</span> <span class="font-bold text-slate-700">{{ student.email || '—' }}</span></div>
@@ -801,9 +921,17 @@ const studentStatusMap = {
                             <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
                                 <i class="fas fa-user-tie text-primary-500"></i> Ficha del Representante Legal
                             </h4>
-                            <span v-if="student.guardian.relationship" class="px-2.5 py-1 rounded-lg text-[10px] font-black bg-primary-50 text-primary-700 border border-primary-100 uppercase">
-                                Parentesco: {{ student.guardian.relationship }}
-                            </span>
+                            <div class="flex items-center gap-2">
+                                <span v-if="student.guardian.relationship" class="px-2.5 py-1 rounded-lg text-[10px] font-black bg-primary-50 text-primary-700 border border-primary-100 uppercase">
+                                    Parentesco: {{ student.guardian.relationship }}
+                                </span>
+                                <Link
+                                    :href="`/admin/guardians/${student.guardian.id}`"
+                                    class="px-2.5 py-1 rounded-lg text-[10px] font-black bg-white hover:bg-primary-600 text-slate-600 hover:text-white border border-slate-200 hover:border-primary-600 uppercase transition-all"
+                                >
+                                    <i class="fas fa-external-link-alt mr-1"></i> Ver / Editar
+                                </Link>
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                             <div>
@@ -836,9 +964,50 @@ const studentStatusMap = {
                             </div>
                             <div>
                                 <span class="text-slate-400 font-bold block text-[10px] uppercase">Dirección de Habitación</span>
-                                <span class="font-bold text-slate-700">{{ student.guardian.address || '—' }}</span>
+                                <span class="font-bold text-slate-700">{{ student.guardian.full_address || student.guardian.address || '—' }}</span>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- Datos de Madre y Padre (si fueron registrados por separado) -->
+                    <div v-if="student.mother || student.father" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div v-for="parent in [{ label: 'Madre', data: student.mother, icon: 'fa-female text-pink-500' }, { label: 'Padre', data: student.father, icon: 'fa-male text-blue-500' }].filter(p => p.data)" :key="parent.label" class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-200/60 pb-2">
+                                <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                                    <i :class="['fas', parent.icon]"></i> Datos de {{ parent.label }}
+                                </h4>
+                                <div class="flex items-center gap-1.5">
+                                    <span v-if="parent.data.id === student.guardian_id" class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-700 uppercase">
+                                        Rep. Legal
+                                    </span>
+                                    <Link
+                                        :href="`/admin/guardians/${parent.data.id}`"
+                                        class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-white hover:bg-primary-600 text-slate-600 hover:text-white border border-slate-200 hover:border-primary-600 uppercase transition-all"
+                                    >
+                                        Ver / Editar
+                                    </Link>
+                                </div>
+                            </div>
+                            <div class="text-xs space-y-1">
+                                <p class="font-black text-slate-800">{{ parent.data.cedula }} — {{ parent.data.last_name }}, {{ parent.data.first_name }}</p>
+                                <p class="text-slate-500 font-bold">Móvil: {{ parent.data.phone || '—' }} | Ocupación: {{ parent.data.occupation || '—' }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Problemas en el Liceo y Observaciones -->
+                    <div v-if="(student.profile?.school_problems?.length) || student.profile?.observations" class="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5 space-y-3">
+                        <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200/60 pb-2">
+                            <i class="fas fa-school text-amber-500"></i> Problemas en el Liceo y Observaciones
+                        </h4>
+                        <div v-if="student.profile?.school_problems?.length" class="flex flex-wrap gap-1.5">
+                            <span v-for="prob in student.profile.school_problems" :key="prob" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                                {{ prob }}
+                            </span>
+                        </div>
+                        <p v-if="student.profile?.observations" class="text-xs font-bold text-slate-600">
+                            {{ student.profile.observations }}
+                        </p>
                     </div>
 
                     <!-- Expediente de Recaudos y Consignación -->
@@ -879,6 +1048,8 @@ const studentStatusMap = {
                         </div>
                         <div v-else class="text-xs text-slate-400 italic">
                             No se registraron recaudos consignados para este estudiante.
+                        </div>
+                    </div>
                         </div>
                     </div>
                 </div>
@@ -925,15 +1096,12 @@ const studentStatusMap = {
                 </div>
 
                 <!-- Collapsible Content -->
-                <transition
-                    enter-active-class="transition-all duration-300 ease-out overflow-hidden"
-                    enter-from-class="max-h-0 opacity-0"
-                    enter-to-class="max-h-[2000px] opacity-100"
-                    leave-active-class="transition-all duration-200 ease-in overflow-hidden"
-                    leave-from-class="max-h-[2000px] opacity-100"
-                    leave-to-class="max-h-0 opacity-0"
+                <div
+                    class="grid transition-all duration-300 ease-in-out"
+                    :class="isDebtsOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
                 >
-                    <div v-show="isDebtsOpen" class="p-6 sm:p-8 space-y-6">
+                    <div class="overflow-hidden">
+                        <div class="p-6 sm:p-8 space-y-6">
                         <!-- Empty State -->
                         <div v-if="!subjectDebts || subjectDebts.length === 0" class="py-6 text-center text-slate-400">
                             <div class="w-12 h-12 rounded-full bg-slate-50 text-slate-300 flex items-center justify-center mx-auto mb-2">
@@ -1013,8 +1181,9 @@ const studentStatusMap = {
                                 </div>
                             </div>
                         </div>
+                        </div>
                     </div>
-                </transition>
+                </div>
             </div>
 
             <!-- Academic History -->
@@ -1077,15 +1246,11 @@ const studentStatusMap = {
                         </div>
 
                         <!-- Accordion Body -->
-                        <transition
-                            enter-active-class="transition-all duration-300 ease-out overflow-hidden"
-                            enter-from-class="max-h-0 opacity-0"
-                            enter-to-class="max-h-[5000px] opacity-100"
-                            leave-active-class="transition-all duration-200 ease-in overflow-hidden"
-                            leave-from-class="max-h-[5000px] opacity-100"
-                            leave-to-class="max-h-0 opacity-0"
+                        <div
+                            class="grid transition-all duration-300 ease-in-out"
+                            :class="expandedYears[enrollment.id] ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
                         >
-                            <div v-show="expandedYears[enrollment.id]">
+                            <div class="overflow-hidden">
                                 <div v-if="!groupBySubject(enrollment).length" class="px-6 py-10 text-center text-slate-400 text-sm">
                                     No hay calificaciones registradas para este año escolar.
                                 </div>
@@ -1112,26 +1277,26 @@ const studentStatusMap = {
                                                     class="hover:bg-slate-50/40 transition-colors">
                                                     <td class="px-6 py-3.5 font-bold text-slate-700 whitespace-nowrap">{{ sg.subject.name }}</td>
                                                     <td class="px-3 py-3.5 text-center">
-                                                        <span class="font-medium text-slate-600 block">{{ fmtScore(getLapseDefinitive(sg.grades, 1)) }}</span>
+                                                        <span class="font-medium text-slate-600 block">{{ fmtInt(getLapseDefinitive(sg.grades, 1)) }}</span>
                                                         <span v-if="getCouncilAdj(sg.grades, 1) !== 0"
                                                               class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-500"
-                                                              :title="`Base: ${fmtScore(getLapseScore(sg.grades, 1))}`">
+                                                              :title="`Base: ${fmtInt(getLapseScore(sg.grades, 1))}`">
                                                             ★ {{ getCouncilAdj(sg.grades, 1) > 0 ? '+' : '' }}{{ getCouncilAdj(sg.grades, 1) }} cjo.
                                                         </span>
                                                     </td>
                                                     <td class="px-3 py-3.5 text-center">
-                                                        <span class="font-medium text-slate-600 block">{{ fmtScore(getLapseDefinitive(sg.grades, 2)) }}</span>
+                                                        <span class="font-medium text-slate-600 block">{{ fmtInt(getLapseDefinitive(sg.grades, 2)) }}</span>
                                                         <span v-if="getCouncilAdj(sg.grades, 2) !== 0"
                                                               class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-500"
-                                                              :title="`Base: ${fmtScore(getLapseScore(sg.grades, 2))}`">
+                                                              :title="`Base: ${fmtInt(getLapseScore(sg.grades, 2))}`">
                                                             ★ {{ getCouncilAdj(sg.grades, 2) > 0 ? '+' : '' }}{{ getCouncilAdj(sg.grades, 2) }} cjo.
                                                         </span>
                                                     </td>
                                                     <td class="px-3 py-3.5 text-center">
-                                                        <span class="font-medium text-slate-600 block">{{ fmtScore(getLapseDefinitive(sg.grades, 3)) }}</span>
+                                                        <span class="font-medium text-slate-600 block">{{ fmtInt(getLapseDefinitive(sg.grades, 3)) }}</span>
                                                         <span v-if="getCouncilAdj(sg.grades, 3) !== 0"
                                                               class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-500"
-                                                              :title="`Base: ${fmtScore(getLapseScore(sg.grades, 3))}`">
+                                                              :title="`Base: ${fmtInt(getLapseScore(sg.grades, 3))}`">
                                                             ★ {{ getCouncilAdj(sg.grades, 3) > 0 ? '+' : '' }}{{ getCouncilAdj(sg.grades, 3) }} cjo.
                                                         </span>
                                                     </td>
@@ -1146,15 +1311,24 @@ const studentStatusMap = {
                                                         <span v-if="getRevision(enrollment, sg.subject.id)"
                                                               class="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-xs font-black border shadow-sm"
                                                               :class="gradeColorClass(parseFloat(getRevision(enrollment, sg.subject.id).score))">
-                                                            {{ fmtScore(getRevision(enrollment, sg.subject.id).score) }}
+                                                            {{ fmtInt(getRevision(enrollment, sg.subject.id).score) }}
                                                         </span>
                                                         <span v-else class="text-slate-300 text-xs">—</span>
                                                     </td>
                                                     <td class="px-5 py-3.5 text-center">
-                                                        <span class="inline-flex items-center justify-center px-3 py-1 rounded-lg text-xs font-black border shadow-sm"
-                                                              :class="gradeColorClass(calcFinalGrade(sg.grades, enrollment, sg.subject.id))">
-                                                            {{ fmtScore(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
-                                                        </span>
+                                                        <div class="inline-flex items-center justify-center gap-1.5">
+                                                            <span class="inline-flex items-center justify-center px-3 py-1 rounded-lg text-xs font-black border shadow-sm"
+                                                                  :class="gradeColorClass(calcFinalGrade(sg.grades, enrollment, sg.subject.id))">
+                                                                {{ fmtScore(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
+                                                            </span>
+                                                            <span
+                                                                v-if="sg.subject.grading_type === 'qualitative' && calcFinalGrade(sg.grades, enrollment, sg.subject.id) !== null"
+                                                                class="inline-flex items-center justify-center px-2 py-1 rounded-lg text-xs font-black bg-sky-50 text-sky-700 border border-sky-200"
+                                                                title="Literal Cualitativo"
+                                                            >
+                                                                {{ scoreToLiteral(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
+                                                            </span>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             </tbody>
@@ -1184,6 +1358,12 @@ const studentStatusMap = {
                                                           :class="gradeColorClass(calcFinalGrade(sg.grades, enrollment, sg.subject.id))">
                                                         {{ fmtScore(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
                                                     </span>
+                                                    <span
+                                                        v-if="sg.subject.grading_type === 'qualitative' && calcFinalGrade(sg.grades, enrollment, sg.subject.id) !== null"
+                                                        class="inline-flex items-center justify-center px-2 py-1 rounded-lg text-xs font-black bg-sky-50 text-sky-700 border border-sky-200"
+                                                    >
+                                                        {{ scoreToLiteral(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
+                                                    </span>
                                                     <i class="fas text-slate-300 text-xs transition-transform"
                                                        :class="openCards[`${enrollment.id}-${sg.subject.id}`] ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                                                 </div>
@@ -1199,9 +1379,9 @@ const studentStatusMap = {
                                                     <div class="grid grid-cols-3 gap-2">
                                                         <div v-for="lap in [1,2,3]" :key="lap" class="text-center">
                                                             <p class="text-[10px] font-black text-slate-400 mb-1.5">Lapso {{ lap }}</p>
-                                                            <p class="font-black text-slate-700">{{ fmtScore(getLapseDefinitive(sg.grades, lap)) }}</p>
+                                                            <p class="font-black text-slate-700">{{ fmtInt(getLapseDefinitive(sg.grades, lap)) }}</p>
                                                             <p v-if="getLapseScore(sg.grades, lap) !== null && getCouncilAdj(sg.grades, lap) !== 0"
-                                                               class="text-[9px] text-slate-400 mt-0.5">Base: {{ fmtScore(getLapseScore(sg.grades, lap)) }}</p>
+                                                               class="text-[9px] text-slate-400 mt-0.5">Base: {{ fmtInt(getLapseScore(sg.grades, lap)) }}</p>
                                                             <span v-if="getCouncilAdj(sg.grades, lap) !== 0"
                                                                   class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-100">
                                                                 {{ getCouncilAdj(sg.grades, lap) > 0 ? '+' : '' }}{{ getCouncilAdj(sg.grades, lap) }} Consejo
@@ -1238,7 +1418,7 @@ const studentStatusMap = {
                                                         <span v-if="getRevision(enrollment, sg.subject.id)"
                                                               class="px-2.5 py-1 rounded-lg text-xs font-black border shadow-sm"
                                                               :class="gradeColorClass(parseFloat(getRevision(enrollment, sg.subject.id).score))">
-                                                            {{ fmtScore(getRevision(enrollment, sg.subject.id).score) }}
+                                                            {{ fmtInt(getRevision(enrollment, sg.subject.id).score) }}
                                                         </span>
                                                         <span v-else class="text-slate-300 text-sm font-bold">N/A</span>
                                                     </div>
@@ -1256,6 +1436,12 @@ const studentStatusMap = {
                                                               :class="calcFinalGrade(sg.grades, enrollment, sg.subject.id) >= 10 ? 'text-emerald-600' : 'text-rose-600'">
                                                             {{ fmtScore(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
                                                         </span>
+                                                        <span
+                                                            v-if="sg.subject.grading_type === 'qualitative' && calcFinalGrade(sg.grades, enrollment, sg.subject.id) !== null"
+                                                            class="px-2 py-0.5 rounded-lg text-xs font-black bg-sky-50 text-sky-700 border border-sky-200"
+                                                        >
+                                                            {{ scoreToLiteral(calcFinalGrade(sg.grades, enrollment, sg.subject.id)) }}
+                                                        </span>
                                                         <span class="text-xs font-black uppercase"
                                                               :class="calcFinalGrade(sg.grades, enrollment, sg.subject.id) >= 10 ? 'text-emerald-500' : 'text-rose-500'">
                                                             {{ calcFinalGrade(sg.grades, enrollment, sg.subject.id) >= 10 ? '✓ Aprobado' : '✗ Reprobado' }}
@@ -1267,7 +1453,7 @@ const studentStatusMap = {
                                     </div>
                                 </template>
                             </div>
-                        </transition>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1443,7 +1629,7 @@ const studentStatusMap = {
                         :class="editTab === 1 ? 'bg-primary-600 text-white shadow-md shadow-primary-600/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
                         class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all"
                     >
-                        1. Representante
+                        1. Padres y Representante
                     </button>
                     <button
                         type="button"
@@ -1483,17 +1669,29 @@ const studentStatusMap = {
                         :class="editTab === 6 ? 'bg-primary-600 text-white shadow-md shadow-primary-600/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
                         class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all"
                     >
-                        6. Recaudos
+                        6. Liceo y Observaciones
+                    </button>
+                    <button
+                        type="button"
+                        @click="editTab = 7"
+                        :class="editTab === 7 ? 'bg-primary-600 text-white shadow-md shadow-primary-600/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                        class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all"
+                    >
+                        7. Recaudos
                     </button>
                 </div>
 
                 <form novalidate @submit.prevent="submitStudentEdit" class="space-y-6">
-                    <!-- Tab 1: Representante Legal -->
+                    <!-- Tab 1: Padres y Representante Legal -->
                     <div v-show="editTab === 1">
-                        <SectionRepresentante
-                            v-model="studentForm.guardian_id"
-                            :initial-guardian="student.guardian"
+                        <SectionPadresRepresentante
+                            :form="studentForm"
+                            :initial-mother="selectedMother"
+                            :initial-father="selectedFather"
+                            :initial-guardian="selectedGuardian"
                             :error="studentForm.errors.guardian_id"
+                            @update:mother="selectedMother = $event"
+                            @update:father="selectedFather = $event"
                             @update:guardian="selectedGuardian = $event"
                         />
                     </div>
@@ -1534,6 +1732,8 @@ const studentStatusMap = {
 
                     <!-- Tab 5: Vivienda y Comunidad (Acordeón) -->
                     <div v-show="editTab === 5" class="space-y-6">
+                        <SectionUbicacionResidencia :form="studentForm" :communities="communities" />
+
                         <!-- Acordeón 1: Habitación y Vivienda -->
                         <div class="border-2 border-slate-200/80 rounded-3xl overflow-hidden bg-white shadow-sm transition-all">
                             <button
@@ -1571,8 +1771,15 @@ const studentStatusMap = {
                                 </div>
                             </button>
 
-                            <div v-show="isEditHousingOpen" class="p-3.5 sm:p-7">
-                                <SectionHabitacion :form="studentForm" :hide-header="true" />
+                            <div
+                                class="grid transition-all duration-300 ease-in-out"
+                                :class="isEditHousingOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                            >
+                                <div class="overflow-hidden">
+                                    <div class="p-3.5 sm:p-7">
+                                        <SectionHabitacion :form="studentForm" :hide-header="true" />
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -1613,14 +1820,26 @@ const studentStatusMap = {
                                 </div>
                             </button>
 
-                            <div v-show="isEditCommunityOpen" class="p-3.5 sm:p-7">
-                                <SectionComunidad :form="studentForm" :hide-header="true" />
+                            <div
+                                class="grid transition-all duration-300 ease-in-out"
+                                :class="isEditCommunityOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                            >
+                                <div class="overflow-hidden">
+                                    <div class="p-3.5 sm:p-7">
+                                        <SectionComunidad :form="studentForm" :hide-header="true" />
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tab 6: Recaudos y Consignación -->
+                    <!-- Tab 6: Problemas en el Liceo y Observaciones -->
                     <div v-show="editTab === 6">
+                        <SectionProblemasLiceo :form="studentForm" />
+                    </div>
+
+                    <!-- Tab 7: Recaudos y Consignación -->
+                    <div v-show="editTab === 7">
                         <SectionRecaudos :form="studentForm" />
                     </div>
 

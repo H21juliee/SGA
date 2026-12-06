@@ -33,7 +33,7 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
             'Planificación — Años y Secciones'    => ['sections.view', 'sections.manage'],
             'Planificación — Materias'            => ['subjects.view', 'subjects.manage'],
             'Planificación — Carga Académica'     => ['academic_load.view', 'academic_load.manage', 'academic_load.assign'],
-            'Reportes y Estadísticas'             => ['reports.generate'],
+            'Documentos PDF y Estadísticas'       => ['reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines', 'reports.generate'],
             'Importación Masiva'                  => ['students.import', 'subjects.import', 'teachers.import'],
             'Administración — Usuarios'           => ['users.view', 'users.manage', 'users.reset_password'],
             'Administración — Roles y Permisos'   => ['roles.view', 'roles.manage'],
@@ -98,7 +98,11 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
             'academic_load.assign' => 'Asignación rápida de carga docente',
             
             // Reportes
-            'reports.generate' => 'Generar y descargar reportes y estadísticas',
+            'reports.generate'      => 'Generar estadísticas y reportes generales',
+            'reports.view'          => 'Acceder al módulo de Documentos PDF',
+            'reports.sabanas'       => 'Imprimir sábanas de calificaciones por sección',
+            'reports.students_list' => 'Imprimir listas de estudiantes por sección',
+            'reports.boletines'     => 'Ver y descargar boletines de calificaciones',
 
             // Importación Masiva
             'students.import' => 'Importar estudiantes desde Excel/CSV',

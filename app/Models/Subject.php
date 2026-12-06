@@ -12,12 +12,21 @@ class Subject extends Model
         'name',
         'code',
         'grade_level_id',
+        'study_plan_id',
         'weight',
+        'weekly_hours',
+        'sort_order',
         'grading_type',
+        'affects_promotion',
+        'is_mandatory',
     ];
 
     protected $casts = [
         'weight' => 'decimal:2',
+        'weekly_hours' => 'integer',
+        'sort_order' => 'integer',
+        'affects_promotion' => 'boolean',
+        'is_mandatory' => 'boolean',
     ];
 
     public function isQualitative(): bool
@@ -26,6 +35,11 @@ class Subject extends Model
     }
 
     /* ---- Relations ---- */
+
+    public function studyPlan(): BelongsTo
+    {
+        return $this->belongsTo(StudyPlan::class);
+    }
 
     public function gradeLevel(): BelongsTo
     {

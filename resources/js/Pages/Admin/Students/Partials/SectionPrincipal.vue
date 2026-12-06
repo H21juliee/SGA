@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
+import BirthPlaceSelector from '@/Components/BirthPlaceSelector.vue'
 
 const props = defineProps({
     form: { type: Object, required: true },
@@ -10,65 +11,6 @@ const props = defineProps({
     studentId: { type: [Number, String, null], default: null },
     hasEnrollments: { type: Boolean, default: false },
 })
-
-const localCommunities = ref([...props.communities])
-watch(() => props.communities, (list) => {
-    const existingIds = new Set(list.map(c => c.id))
-    const extras = localCommunities.value.filter(c => !existingIds.has(c.id))
-    localCommunities.value = [...list, ...extras].sort((a, b) => a.name.localeCompare(b.name, 'es'))
-}, { deep: true })
-
-const showQuickCommunity = ref(false)
-const quickCommunityName = ref('')
-const quickCommunityError = ref('')
-const quickCommunityNotice = ref('')
-const savingQuickCommunity = ref(false)
-
-const normalizeText = (text) => String(text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLowerCase()
-
-const similarCommunity = computed(() => {
-    const q = normalizeText(quickCommunityName.value)
-    if (q.length < 3) return null
-    return localCommunities.value.find(c => normalizeText(c.name) === q) || null
-})
-
-const createQuickCommunity = async () => {
-    const trimmed = quickCommunityName.value.trim()
-    if (!trimmed) {
-        quickCommunityError.value = 'Escriba el nombre de la comunidad o sector.'
-        return
-    }
-    savingQuickCommunity.value = true
-    quickCommunityError.value = ''
-    quickCommunityNotice.value = ''
-
-    try {
-        const { data } = await axios.post('/admin/communities/quick', { name: trimmed })
-        const community = data.community
-        if (community && !localCommunities.value.some(c => c.id === community.id)) {
-            localCommunities.value = [...localCommunities.value, community]
-                .sort((a, b) => a.name.localeCompare(b.name, 'es'))
-        }
-        if (community) {
-            props.form.community_id = community.id
-        }
-        quickCommunityName.value = ''
-        showQuickCommunity.value = false
-        quickCommunityNotice.value = data.message || 'Comunidad seleccionada.'
-        setTimeout(() => { quickCommunityNotice.value = '' }, 4000)
-    } catch (error) {
-        quickCommunityError.value =
-            error.response?.data?.errors?.name?.[0] ||
-            error.response?.data?.message ||
-            'No se pudo registrar la comunidad.'
-    } finally {
-        savingQuickCommunity.value = false
-    }
-}
 
 const firstGradeLevel = computed(() => {
     if (!props.gradeLevels || props.gradeLevels.length === 0) return null
@@ -109,6 +51,7 @@ const minBirthDate = computed(() => {
 const calculatedAge = computed(() => {
     if (!props.form.birth_date) return null
     const birth = new Date(props.form.birth_date)
+    if (Number.isNaN(birth.getTime())) return null
     const today = new Date()
     let age = today.getFullYear() - birth.getFullYear()
     const m = today.getMonth() - birth.getMonth()
@@ -117,6 +60,28 @@ const calculatedAge = computed(() => {
     }
     return age
 })
+
+const isAgeOutOfRange = computed(() => {
+    if (calculatedAge.value === null) return false
+    return calculatedAge.value < 10 || calculatedAge.value > 20
+})
+
+function validateBirthDate() {
+    if (!props.form.birth_date) {
+        props.form.clearErrors?.('birth_date')
+        return true
+    }
+    if (props.form.birth_date > maxBirthDate.value) {
+        props.form.setError?.('birth_date', 'El estudiante debe tener al menos 10 años de edad.')
+        return false
+    }
+    if (props.form.birth_date < minBirthDate.value) {
+        props.form.setError?.('birth_date', 'El estudiante no puede tener más de 20 años de edad.')
+        return false
+    }
+    props.form.clearErrors?.('birth_date')
+    return true
+}
 
 // --- Documento de Identidad / Cédula Escolar del Estudiante ---
 // Tipos: 'V' (Venezolano SAIME), 'E' (Extranjero SAIME), 'CE' (Cédula Escolar MPPE), 'P' (Pasaporte), 'NONE' (Sin documento / En trámite)
@@ -736,16 +701,23 @@ function validatePhoneHome() {
             <div class="space-y-1.5">
                 <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1 flex items-center justify-between">
                     <span>Fecha de Nacimiento <span class="text-red-500">*</span></span>
-                    <span v-if="calculatedAge !== null" class="text-xs font-black text-primary-600 bg-primary-50 px-2 py-0.5 rounded-lg">
-                        {{ calculatedAge }} años
+                    <span
+                        v-if="calculatedAge !== null"
+                        class="text-xs font-black px-2 py-0.5 rounded-lg"
+                        :class="isAgeOutOfRange ? 'text-red-600 bg-red-50' : 'text-primary-600 bg-primary-50'"
+                    >
+                        {{ calculatedAge < 0 ? 'Fecha inválida' : isAgeOutOfRange ? `${calculatedAge} años (fuera de rango)` : `${calculatedAge} años` }}
                     </span>
                 </label>
                 <input
                     v-model="form.birth_date"
+                    @change="validateBirthDate"
+                    @blur="validateBirthDate"
                     :min="minBirthDate"
                     :max="maxBirthDate"
                     type="date"
                     class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
+                    :class="form.errors.birth_date ? 'border-red-300 bg-red-50/20' : ''"
                     required
                 />
                 <p v-if="form.errors.birth_date" class="text-xs text-red-500 font-bold ml-1">{{ form.errors.birth_date }}</p>
@@ -777,103 +749,17 @@ function validatePhoneHome() {
                 <p v-if="form.errors.gender" class="text-xs text-red-500 font-bold ml-1">{{ form.errors.gender }}</p>
             </div>
 
-            <!-- Lugar de Nacimiento -->
-            <div class="space-y-1.5 md:col-span-2">
-                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                    Lugar de Nacimiento <span class="text-red-500">*</span>
-                </label>
-                <input
-                    v-model="form.birth_place"
-                    @input="form.birth_place = ($event.target.value || '').toUpperCase()"
-                    type="text"
-                    placeholder="EJ: LAGUNILLAS, ESTADO MÉRIDA"
-                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all uppercase"
-                    required
+            <!-- Lugar de Nacimiento (Estado -> Municipio -> Parroquia -> Lugar exacto) -->
+            <div class="md:col-span-3">
+                <BirthPlaceSelector
+                    :nationality="form.nationality"
+                    v-model:parish-id="form.birth_parish_id"
+                    v-model:birth-place="form.birth_place"
+                    :error="form.errors.birth_parish_id || form.errors.birth_place"
+                    @update:parish-id="form.clearErrors?.('birth_parish_id'); form.clearErrors?.('birth_place')"
+                    @update:birth-place="form.clearErrors?.('birth_place')"
                 />
-                <p v-if="form.errors.birth_place" class="text-xs text-red-500 font-bold ml-1">{{ form.errors.birth_place }}</p>
             </div>
-
-            <!-- Comunidad -->
-            <div class="space-y-1.5">
-                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                    Comunidad / Sector <span class="text-red-500">*</span>
-                </label>
-                <div class="flex items-center gap-2">
-                    <select
-                        v-model="form.community_id"
-                        class="flex-1 bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all cursor-pointer"
-                        required
-                    >
-                        <option value="" disabled>Seleccione comunidad...</option>
-                        <option v-for="c in localCommunities" :key="c.id" :value="c.id">
-                            {{ c.name }}
-                        </option>
-                    </select>
-                    <button
-                        v-if="$can('students.create') || $can('students.edit') || $can('settings.manage')"
-                        type="button"
-                        @click="showQuickCommunity = !showQuickCommunity; quickCommunityError = ''"
-                        :title="showQuickCommunity ? 'Cerrar' : 'Agregar nueva comunidad o sector'"
-                        class="shrink-0 w-11 h-11 rounded-2xl border-2 border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-600 hover:text-white hover:border-primary-600 transition-all flex items-center justify-center font-black"
-                    >
-                        <i class="fas" :class="showQuickCommunity ? 'fa-times' : 'fa-plus'"></i>
-                    </button>
-                </div>
-
-                <!-- Alta rápida inline -->
-                <div v-if="showQuickCommunity" class="mt-2 p-3 bg-primary-50/70 border border-primary-200 rounded-2xl space-y-2">
-                    <p class="text-[10px] font-black text-primary-700 uppercase tracking-wider">
-                        Registrar nueva comunidad / sector (Lagunillas - Mérida)
-                    </p>
-                    <div class="flex items-center gap-2">
-                        <input
-                            v-model="quickCommunityName"
-                            @keydown.enter.prevent="createQuickCommunity"
-                            type="text"
-                            maxlength="120"
-                            placeholder="Ej: Sector El Molino / La Vega"
-                            class="flex-1 bg-white border-2 border-primary-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:border-primary-500 focus:ring-0 outline-none"
-                        />
-                        <button
-                            type="button"
-                            @click="createQuickCommunity"
-                            :disabled="savingQuickCommunity || !quickCommunityName.trim()"
-                            class="px-4 py-2 bg-primary-600 text-white rounded-xl text-[11px] font-black uppercase tracking-wider hover:bg-primary-700 disabled:opacity-50 transition-all flex items-center gap-1.5"
-                        >
-                            <i class="fas" :class="savingQuickCommunity ? 'fa-spinner fa-spin' : 'fa-check'"></i>
-                            Guardar
-                        </button>
-                    </div>
-                    <p v-if="similarCommunity" class="text-[11px] font-bold text-amber-700">
-                        <i class="fas fa-info-circle mr-1"></i>
-                        Ya existe «{{ similarCommunity.name }}». Al guardar se seleccionará automáticamente.
-                    </p>
-                    <p v-if="quickCommunityError" class="text-[11px] font-bold text-red-600">
-                        {{ quickCommunityError }}
-                    </p>
-                </div>
-
-                <p v-if="quickCommunityNotice" class="text-xs text-emerald-600 font-bold ml-1">
-                    <i class="fas fa-check-circle mr-1"></i>{{ quickCommunityNotice }}
-                </p>
-                <p v-if="form.errors.community_id" class="text-xs text-red-500 font-bold ml-1">{{ form.errors.community_id }}</p>
-            </div>
-        </div>
-
-        <!-- Dirección de Habitación -->
-        <div class="space-y-1.5">
-            <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                Dirección Exacta de Habitación <span class="text-red-500">*</span>
-            </label>
-            <textarea
-                v-model="form.address"
-                @input="form.address = ($event.target.value || '').toUpperCase()"
-                rows="2"
-                placeholder="EJ: AV. PRINCIPAL, SECTOR PUEBLO VIEJO, CASA N° 12"
-                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-3 text-slate-800 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all resize-none uppercase"
-                required
-            ></textarea>
-            <p v-if="form.errors.address" class="text-xs text-red-500 font-bold ml-1">{{ form.errors.address }}</p>
         </div>
 
         <!-- Teléfonos y Correo -->

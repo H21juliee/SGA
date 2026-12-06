@@ -30,7 +30,11 @@ class UpdateStudentRequest extends FormRequest
             $merge['last_name'] = mb_strtoupper($cleaned, 'UTF-8');
         }
         if ($this->has('birth_place')) {
-            $merge['birth_place'] = mb_strtoupper(trim((string) $this->input('birth_place')), 'UTF-8');
+            $rawBp = trim((string) $this->input('birth_place'));
+            $merge['birth_place'] = $rawBp === '' ? null : mb_strtoupper($rawBp, 'UTF-8');
+        }
+        if (($this->input('nationality') ?? 'V') === 'E') {
+            $merge['birth_parish_id'] = null;
         }
         if ($this->has('nationality')) {
             $merge['nationality'] = strtoupper(trim((string) $this->input('nationality')));
@@ -64,11 +68,23 @@ class UpdateStudentRequest extends FormRequest
         if ($this->has('profile') && is_array($this->input('profile'))) {
             $profile = $this->input('profile');
             $textKeys = [
+                'representative_reason',
                 'extracurricular_activities_detail',
+                'indigenous_community',
+                'relatives_in_school_detail',
+                'homework_support_person',
+                'integrated_classroom_reason',
                 'medical_condition_detail',
                 'allergies_detail',
+                'learning_difficulties_detail',
+                'hospital_history_number',
+                'disability_card_number',
                 'additional_services',
                 'community_name',
+                'communal_council_member_name',
+                'community_cultural_activities',
+                'school_problems_other',
+                'observations',
             ];
             foreach ($textKeys as $k) {
                 if (isset($profile[$k]) && is_string($profile[$k])) {
@@ -147,27 +163,45 @@ class UpdateStudentRequest extends FormRequest
                 "after_or_equal:{$minDate}",
                 "before_or_equal:{$maxDate}",
             ],
-            'birth_place'  => ['nullable', 'string', 'max:255'],
+            'birth_place'     => ['nullable', 'string', 'max:255'],
+            'birth_parish_id' => ['nullable', 'integer', 'exists:parishes,id'],
             'gender'       => ['required', 'in:M,F'],
             'address'      => ['nullable', 'string', 'max:500'],
+            'address_parish_id' => ['nullable', 'integer', 'exists:parishes,id'],
             'community_id' => ['nullable', 'exists:communities,id'],
             'email'        => ['nullable', 'email:rfc', 'max:255'],
             'phone_home'   => ['nullable', 'string', 'regex:/^(02\d{2}-\d{7}|0[24]\d{2}-\d{7})$/'],
             'phone_mobile' => ['nullable', 'string', 'regex:/^(0412|0414|0424|0416|0426|02\d{2})-\d{7}$/'],
             'guardian_id'  => ['nullable', 'exists:guardians,id'],
+            'mother_id'    => ['nullable', 'exists:guardians,id'],
+            'father_id'    => ['nullable', 'exists:guardians,id'],
             'status'       => ['sometimes', 'required', Rule::enum(StudentStatus::class)],
             'entry_type'   => ['nullable', 'string', 'in:new,transfer'],
             'target_grade_level_id' => ['nullable', 'integer', 'exists:grade_levels,id', 'required_if:entry_type,transfer'],
             'origin_school'         => ['nullable', 'string', 'max:255', 'required_if:entry_type,transfer'],
 
+            // Representante cuando no es progenitor
+            'profile.representative_reason'             => ['nullable', 'string', 'max:255'],
+            'profile.has_signed_authorization'          => ['nullable', 'boolean'],
+
             // Inf. Adicional
             'profile.lives_with'                        => ['nullable', 'array'],
             'profile.family_group_count'                => ['nullable', 'integer', 'min:1', 'max:50'],
+            'profile.economic_contributors_count'       => ['nullable', 'integer', 'min:0', 'max:50'],
             'profile.religion'                          => ['nullable', 'string', 'max:100'],
             'profile.extracurricular_activities'        => ['nullable', 'boolean'],
             'profile.extracurricular_activities_detail' => ['nullable', 'string', 'max:255', 'required_if:profile.extracurricular_activities,true,1'],
+            'profile.extracurricular_has_certificate'   => ['nullable', 'boolean'],
+            'profile.interest_groups'                   => ['nullable', 'array'],
             'profile.has_canaima'                       => ['nullable', 'boolean'],
             'profile.uses_canteen'                      => ['nullable', 'boolean'],
+            'profile.indigenous_community'              => ['nullable', 'string', 'max:150'],
+            'profile.has_indigenous_id'                 => ['nullable', 'boolean'],
+            'profile.has_relatives_in_school'           => ['nullable', 'boolean'],
+            'profile.relatives_in_school_detail'        => ['nullable', 'string', 'max:255'],
+            'profile.homework_support_person'           => ['nullable', 'string', 'max:150'],
+            'profile.from_integrated_classroom'         => ['nullable', 'boolean'],
+            'profile.integrated_classroom_reason'       => ['nullable', 'string', 'max:255'],
 
             // Inf. Médica
             'profile.has_medical_condition'             => ['nullable', 'boolean'],
@@ -180,6 +214,14 @@ class UpdateStudentRequest extends FormRequest
             'profile.height'                            => ['nullable', 'numeric', 'min:90', 'max:230', 'decimal:0,2'],
             'profile.weight'                            => ['nullable', 'numeric', 'min:20', 'max:200', 'decimal:0,2'],
             'profile.doctor_visit_frequency'            => ['nullable', 'string', 'max:50'],
+            'profile.learning_difficulties'             => ['nullable', 'array'],
+            'profile.learning_difficulties_detail'      => ['nullable', 'string', 'max:255'],
+            'profile.attends_psychopedagogy'            => ['nullable', 'boolean'],
+            'profile.has_specialist_report'             => ['nullable', 'boolean'],
+            'profile.has_hospital_history'              => ['nullable', 'boolean'],
+            'profile.hospital_history_number'           => ['nullable', 'string', 'max:100'],
+            'profile.has_disability_card'               => ['nullable', 'boolean'],
+            'profile.disability_card_number'            => ['nullable', 'string', 'max:100'],
 
             // Inf. Habitación
             'profile.housing_type'                      => ['nullable', 'string', 'max:50'],
@@ -193,9 +235,20 @@ class UpdateStudentRequest extends FormRequest
             // Inf. Comunidad
             'profile.community_name'                    => ['nullable', 'string', 'max:150'],
             'profile.belongs_to_communal_council'       => ['nullable', 'boolean'],
+            'profile.communal_council_member_name'      => ['nullable', 'string', 'max:150'],
+            'profile.communal_council_phone'            => ['nullable', 'string', 'max:30', 'regex:/^(0412|0414|0424|0416|0426|02\d{2})-\d{7}$/'],
             'profile.functioning_services'              => ['nullable', 'array'],
             'profile.services_quality'                  => ['nullable', 'string', 'max:50'],
             'profile.community_institutions'            => ['nullable', 'array'],
+            'profile.social_missions'                   => ['nullable', 'array'],
+            'profile.community_cultural_activities'     => ['nullable', 'string', 'max:255'],
+            'profile.community_facilities'              => ['nullable', 'array'],
+
+            // Problemas en el Liceo y Observaciones
+            'profile.school_problems'                   => ['nullable', 'array'],
+            'profile.school_problems_other'             => ['nullable', 'string', 'max:255'],
+            'profile.observations'                      => ['nullable', 'string', 'max:2000'],
+
             'profile.documents_consignment'             => ['nullable', 'array'],
         ];
     }

@@ -1,11 +1,21 @@
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, nextTick } from 'vue'
 import axios from 'axios'
+import Swal from 'sweetalert2'
+import BirthPlaceSelector from '@/Components/BirthPlaceSelector.vue'
+import { scrollToFirstError } from '@/Composables/useScrollToError'
 
 const props = defineProps({
     modelValue: [Number, String, null],
     initialGuardian: { type: Object, default: null },
     error: String,
+    title: { type: String, default: 'Datos del Representante Legal' },
+    subtitle: { type: String, default: 'Identificación, información formativa, laboral y de contacto del adulto responsable' },
+    badgeNumber: { type: [String, Number], default: 1 },
+    hideHeader: { type: Boolean, default: false },
+    defaultRelationship: { type: String, default: '' },
+    lockRelationship: { type: Boolean, default: false },
+    entityLabel: { type: String, default: 'Representante' },
 })
 
 const emit = defineEmits(['update:modelValue', 'update:guardian'])
@@ -18,8 +28,12 @@ const searching = ref(false)
 const notFound = ref(false)
 const searchError = ref('')
 const showCreateForm = ref(false)
+const editingGuardianId = ref(null)
+const isEditing = computed(() => Boolean(editingGuardianId.value))
+const createFormRef = ref(null)
 const saving = ref(false)
 const createErrors = ref({})
+const editNotice = ref('')
 
 // Formulario de nuevo representante (Valores iniciales)
 const form = reactive({
@@ -29,17 +43,22 @@ const form = reactive({
     last_name: '',
     nationality: 'V',
     birth_place: '',
+    birth_parish_id: null,
     birth_date: '',
     education_level: '',
+    education_status: 'COMPLETA',
     address: '',
+    address_parish_id: null,
     is_working: true,
     work_sector: 'PUBLICO',
     work_type: 'EMPLEADO FIJO',
     occupation: '',
+    has_health_condition: false,
+    health_condition_detail: '',
     email: '',
     phone_home: '',
     phone: '', // teléfono móvil
-    relationship: 'MADRE',
+    relationship: props.defaultRelationship || 'MADRE',
 })
 
 watch(() => props.initialGuardian, (val) => {
@@ -48,7 +67,7 @@ watch(() => props.initialGuardian, (val) => {
 
 watch(() => props.modelValue, (val) => {
     if (!val) {
-        selectedGuardian.value = null
+        reset()
     }
 })
 
@@ -196,13 +215,26 @@ function selectGuardian(guardian) {
     emit('update:guardian', guardian)
 }
 
-function removeGuardian() {
+function reset() {
     selectedGuardian.value = null
+    searchDocType.value = 'V'
+    searchDocNumber.value = ''
+    searchError.value = ''
+    notFound.value = false
+    showCreateForm.value = false
+    createErrors.value = {}
+}
+
+function removeGuardian() {
+    reset()
     emit('update:modelValue', null)
     emit('update:guardian', null)
 }
 
+defineExpose({ reset })
+
 function openCreateFormWithDoc(type = 'V', num = '') {
+    editingGuardianId.value = null
     showCreateForm.value = true
     form.doc_type = type
     form.doc_number = num
@@ -210,17 +242,69 @@ function openCreateFormWithDoc(type = 'V', num = '') {
     form.last_name = ''
     form.nationality = type === 'E' ? 'E' : 'V'
     form.birth_place = ''
+    form.birth_parish_id = null
     form.birth_date = ''
     form.education_level = 'BACHILLER'
+    form.education_status = 'COMPLETA'
     form.address = ''
+    form.address_parish_id = null
     form.is_working = true
     form.work_sector = 'PUBLICO'
     form.work_type = 'EMPLEADO FIJO'
     form.occupation = ''
+    form.has_health_condition = false
+    form.health_condition_detail = ''
     form.email = ''
     form.phone_home = ''
     form.phone = ''
-    form.relationship = 'MADRE'
+    form.relationship = props.defaultRelationship || 'MADRE'
+    createErrors.value = {}
+    nextTick(() => {
+        createFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+}
+
+function openEditForm(guardian) {
+    if (!guardian) return
+    editingGuardianId.value = guardian.id
+    notFound.value = false
+    showCreateForm.value = true
+
+    const rawCedula = String(guardian.cedula || '')
+    const match = rawCedula.match(/^([VEP])-(.+)$/)
+    form.doc_type = match ? match[1] : (guardian.nationality === 'E' ? 'E' : 'V')
+    form.doc_number = match ? match[2] : rawCedula.replace(/[^0-9A-Z]/gi, '')
+    form.first_name = guardian.first_name || ''
+    form.last_name = guardian.last_name || ''
+    form.nationality = guardian.nationality || (form.doc_type === 'E' ? 'E' : 'V')
+    form.birth_place = guardian.birth_place || ''
+    form.birth_parish_id = guardian.birth_parish_id || null
+    form.birth_date = guardian.birth_date ? String(guardian.birth_date).split('T')[0] : ''
+    form.education_level = guardian.education_level || 'BACHILLER'
+    form.education_status = guardian.education_status || 'COMPLETA'
+    form.address = guardian.address || ''
+    form.address_parish_id = guardian.address_parish_id || null
+    form.is_working = Boolean(guardian.is_working)
+    form.work_sector = guardian.work_sector || 'PUBLICO'
+    form.work_type = guardian.work_type || 'EMPLEADO FIJO'
+    form.occupation = guardian.occupation || ''
+    form.has_health_condition = Boolean(guardian.has_health_condition)
+    form.health_condition_detail = guardian.health_condition_detail || ''
+    form.email = guardian.email || ''
+    form.phone_home = guardian.phone_home || ''
+    form.phone = guardian.phone || ''
+    form.relationship = guardian.relationship || props.defaultRelationship || 'MADRE'
+    createErrors.value = {}
+    editNotice.value = ''
+
+    nextTick(() => {
+        createFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+}
+
+function cancelCreateOrEdit() {
+    showCreateForm.value = false
+    editingGuardianId.value = null
     createErrors.value = {}
 }
 
@@ -269,8 +353,13 @@ function submitCreate() {
         createErrors.value.last_name = ['Los apellidos del representante son obligatorios.']
         isValid = false
     }
-    if (!form.birth_place?.trim()) {
-        createErrors.value.birth_place = ['El lugar de nacimiento es obligatorio.']
+    if (form.nationality === 'E') {
+        if (!form.birth_place?.trim()) {
+            createErrors.value.birth_place = ['El lugar de nacimiento es obligatorio.']
+            isValid = false
+        }
+    } else if (!form.birth_parish_id) {
+        createErrors.value.birth_parish_id = ['Seleccione Estado, Municipio y Parroquia de nacimiento.']
         isValid = false
     }
     if (!validateBirthDate()) {
@@ -300,6 +389,11 @@ function submitCreate() {
         }
     }
 
+    if (form.has_health_condition && !form.health_condition_detail?.trim()) {
+        createErrors.value.health_condition_detail = ['Indique cuál condición médica u otra índole presenta.']
+        isValid = false
+    }
+
     if (form.phone && form.phone.trim()) {
         if (!venezuelanPhoneRegex.test(form.phone.trim())) {
             createErrors.value.phone = ['Formato inválido (ej: 0414-1234567).']
@@ -321,7 +415,10 @@ function submitCreate() {
         }
     }
 
-    if (!isValid) return
+    if (!isValid) {
+        scrollToFirstError(createFormRef.value)
+        return
+    }
 
     saving.value = true
 
@@ -330,31 +427,59 @@ function submitCreate() {
         first_name: form.first_name.trim().toUpperCase(),
         last_name: form.last_name.trim().toUpperCase(),
         nationality: form.nationality,
-        birth_place: form.birth_place.trim().toUpperCase(),
+        birth_place: form.birth_place?.trim() ? form.birth_place.trim().toUpperCase() : null,
+        birth_parish_id: form.nationality === 'E' ? null : (form.birth_parish_id || null),
         birth_date: form.birth_date,
         education_level: form.education_level.trim().toUpperCase(),
+        education_status: form.education_status || 'COMPLETA',
         address: form.address.trim().toUpperCase(),
+        address_parish_id: form.address_parish_id || null,
         is_working: Boolean(form.is_working),
         work_sector: form.is_working ? form.work_sector : null,
         work_type: form.is_working ? form.work_type : null,
         occupation: form.occupation?.trim() ? form.occupation.trim().toUpperCase() : null,
+        has_health_condition: Boolean(form.has_health_condition),
+        health_condition_detail: form.has_health_condition && form.health_condition_detail?.trim() ? form.health_condition_detail.trim().toUpperCase() : null,
         phone: form.phone ? form.phone.trim() : null,
         phone_home: form.phone_home ? form.phone_home.trim() : null,
         email: form.email ? form.email.trim().toLowerCase() : null,
-        relationship: form.relationship.trim().toUpperCase(),
+        relationship: (props.lockRelationship && props.defaultRelationship ? props.defaultRelationship : form.relationship).trim().toUpperCase(),
     }
 
-    axios.post('/admin/guardians', payload)
+    const requestPromise = editingGuardianId.value
+        ? axios.put(`/admin/guardians/${editingGuardianId.value}`, payload)
+        : axios.post('/admin/guardians', payload)
+
+    requestPromise
         .then(({ data }) => {
             saving.value = false
+            const wasEditing = Boolean(editingGuardianId.value)
+            editingGuardianId.value = null
+            showCreateForm.value = false
             selectGuardian(data.guardian)
+            if (wasEditing) {
+                editNotice.value = data.message || 'Datos actualizados correctamente.'
+                setTimeout(() => { editNotice.value = '' }, 4000)
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: data.message || 'Datos actualizados correctamente.',
+                    showConfirmButton: false,
+                    timer: 3200,
+                    timerProgressBar: true,
+                })
+            }
         })
         .catch((e) => {
             saving.value = false
             if (e.response?.status === 422) {
                 createErrors.value = e.response.data.errors || {}
+                scrollToFirstError(createFormRef.value)
             } else {
-                searchError.value = 'Error al registrar el representante. Verifique los datos ingresados.'
+                searchError.value = editingGuardianId.value
+                    ? 'Error al actualizar los datos. Verifique la información ingresada.'
+                    : 'Error al registrar el representante. Verifique los datos ingresados.'
             }
         })
 }
@@ -363,18 +488,18 @@ function submitCreate() {
 <template>
     <div class="space-y-6 animate-fade-in">
         <!-- Encabezado de Sección -->
-        <div class="border-b border-slate-100 pb-4">
+        <div v-if="!hideHeader" class="border-b border-slate-100 pb-4">
             <h3 class="text-xl font-black text-slate-800 flex items-center gap-2.5">
-                <span class="w-8 h-8 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center text-sm font-black">1</span>
-                Datos del Representante Legal
+                <span class="w-8 h-8 rounded-xl bg-primary-100 text-primary-600 flex items-center justify-center text-sm font-black">{{ badgeNumber }}</span>
+                {{ title }}
             </h3>
             <p class="text-xs text-slate-400 font-bold mt-1 ml-10">
-                Identificación, información formativa, laboral y de contacto del adulto responsable
+                {{ subtitle }}
             </p>
         </div>
 
         <!-- MODO A: Representante ya seleccionado -->
-        <div v-if="selectedGuardian" class="bg-white border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div v-if="selectedGuardian && !isEditing" class="bg-white border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
             <!-- 1. Cabecera con Avatar, Cédula, Nombre y Contacto -->
             <div class="flex items-start justify-between gap-4">
                 <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
@@ -418,43 +543,54 @@ function submitCreate() {
                     <span class="text-slate-400 font-medium">Ocupación:</span> {{ selectedGuardian.occupation }}
                 </div>
                 <div v-if="selectedGuardian.address" class="sm:col-span-3">
-                    <span class="text-slate-400 font-medium">Dirección:</span> {{ selectedGuardian.address }}
+                    <span class="text-slate-400 font-medium">Dirección:</span> {{ selectedGuardian.full_address || selectedGuardian.address }}
                 </div>
             </div>
 
-            <!-- 3. Pie de Tarjeta: Acción Secundaria para Cambiar Representante -->
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-end">
+            <p v-if="editNotice" class="text-xs text-emerald-600 font-bold flex items-center gap-1.5">
+                <i class="fas fa-check-circle"></i> {{ editNotice }}
+            </p>
+
+            <!-- 3. Pie de Tarjeta: Editar datos o Cambiar Representante -->
+            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+                <button
+                    type="button"
+                    @click="openEditForm(selectedGuardian)"
+                    class="w-full sm:w-auto px-4 py-2.5 bg-primary-50 hover:bg-primary-600 text-primary-700 hover:text-white border border-primary-200 hover:border-primary-600 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2"
+                >
+                    <i class="fas fa-pen"></i> Editar Datos
+                </button>
                 <button
                     type="button"
                     @click="removeGuardian"
                     class="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2"
                 >
-                    <i class="fas fa-sync-alt"></i> Cambiar Representante
+                    <i class="fas fa-sync-alt"></i> Cambiar {{ entityLabel }}
                 </button>
             </div>
         </div>
 
-        <!-- MODO B: Búsqueda o Registro -->
-        <div v-else class="space-y-6">
+        <!-- MODO B: Búsqueda -->
+        <div v-else-if="!selectedGuardian" class="space-y-6">
             <!-- Bloque de Búsqueda por Cédula -->
             <div class="bg-white border-2 border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
                 <div class="flex items-center justify-between">
                     <div>
                         <h4 class="text-sm font-black text-slate-800 uppercase tracking-wider">
-                            <i class="fas fa-search text-primary-500 mr-1.5"></i> Buscar Representante Registrado
+                            <i class="fas fa-search text-primary-500 mr-1.5"></i> Buscar {{ entityLabel }} en el Sistema
                         </h4>
                         <p class="text-xs text-slate-400 font-bold mt-0.5">
-                            Si ya tiene hijos inscritos o está registrado en el colegio, ingrese su documento
+                            Si ya está registrado en la institución, ingrese su cédula para cargar sus datos automáticamente
                         </p>
                     </div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-3">
-                    <div class="flex bg-slate-50 border-2 rounded-2xl p-1 flex-1 transition-all"
-                         :class="searchError ? 'border-red-300 bg-red-50/20' : 'border-slate-200 focus-within:border-primary-400 focus-within:bg-white'">
+                    <div class="flex bg-[var(--ui-bg-subtle)] border rounded-2xl p-1 flex-1 transition-all"
+                         :class="searchError ? 'border-[#DC3545] bg-[var(--status-danger-soft)]' : 'border-[var(--ui-border)] focus-within:border-[#003399] dark:focus-within:border-[#7BA8FF] focus-within:bg-[var(--ui-bg-surface)]'">
                         <select
                             v-model="searchDocType"
-                            class="bg-transparent font-black text-slate-700 text-xs px-3 py-2.5 border-r border-slate-200 focus:outline-none cursor-pointer"
+                            class="bg-transparent font-bold text-main text-xs px-3 py-2.5 border-r border-[var(--ui-border)] focus:outline-none cursor-pointer"
                         >
                             <option value="V">V-</option>
                             <option value="E">E-</option>
@@ -467,7 +603,7 @@ function submitCreate() {
                             @keydown.enter.prevent="search"
                             type="text"
                             :placeholder="searchDocType === 'P' ? 'Ej: ABC123456 (6-15 caracteres)' : 'Ej: 12345678 (6-9 dígitos numéricos)'"
-                            class="w-full bg-transparent border-0 px-3 py-2 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:ring-0 outline-none uppercase"
+                            class="w-full bg-transparent border-0 px-3 py-2 text-sm font-bold text-main placeholder:text-muted/60 focus:ring-0 outline-none uppercase"
                         />
                     </div>
 
@@ -475,7 +611,7 @@ function submitCreate() {
                         type="button"
                         @click="search"
                         :disabled="searching || !searchDocNumber.trim()"
-                        class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-2xl text-xs font-black uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-sm shrink-0"
+                        class="px-6 py-3 btn-inst rounded-2xl text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shrink-0 cursor-pointer"
                     >
                         <i v-if="searching" class="fas fa-circle-notch fa-spin"></i>
                         <i v-else class="fas fa-search"></i>
@@ -483,51 +619,55 @@ function submitCreate() {
                     </button>
                 </div>
 
-                <p v-if="searchError" class="text-xs text-red-500 font-bold ml-1">{{ searchError }}</p>
+                <p v-if="searchError" class="text-xs text-[var(--status-danger)] font-bold ml-1">{{ searchError }}</p>
+            </div>
+        </div>
 
-                <!-- Aviso si no existe y botón para abrir formulario -->
-                <div v-if="notFound && !showCreateForm" class="p-4 bg-amber-50/80 border-2 border-amber-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
-                    <div class="flex items-center gap-3">
-                        <i class="fas fa-info-circle text-amber-500 text-lg shrink-0"></i>
-                        <div>
-                            <p class="text-xs font-black text-amber-900">
-                                No se encontró representante con documento {{ builtSearchCedula }}
-                            </p>
-                            <p class="text-[11px] text-amber-700 font-bold">
-                                Ingrese los datos a continuación para registrar la ficha completa del familiar.
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        @click="openCreateFormWithDoc(searchDocType, searchDocNumber)"
-                        class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition-all shrink-0"
-                    >
-                        <i class="fas fa-user-plus mr-1"></i> Completar Ficha
-                    </button>
+        <!-- Formulario Completo (Alta Rápida o Edición Contextual) -->
+        <div ref="createFormRef" v-if="showCreateForm" class="card-modern rounded-3xl p-5 sm:p-8 space-y-6 animate-fade-in-up scroll-mt-4">
+            <!-- Aviso si está editando un registro compartido con varios estudiantes -->
+            <div v-if="isEditing && (selectedGuardian?.linked_students_count || 0) > 1" class="p-3.5 sm:p-4 bg-primary-50 border border-primary-200 rounded-2xl flex items-start sm:items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-primary-600 text-white flex items-center justify-center shrink-0">
+                    <i class="fas fa-users text-xs"></i>
                 </div>
+                <p class="text-xs font-bold text-primary-800">
+                    Esta persona está vinculada a varios estudiantes en el sistema. Al guardar, los cambios se actualizarán en todos sus expedientes.
+                </p>
             </div>
 
-            <!-- Formulario Completo de Alta Rápida Organizado Lógicamente -->
-            <div v-if="showCreateForm" class="bg-white border-2 border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-8 animate-fade-in-up">
+            <!-- Aviso claro si no estaba registrado -->
+            <div v-if="notFound && !isEditing" class="p-3.5 sm:p-4 bg-[var(--status-warning-soft)] border border-[#FFC107]/30 rounded-2xl flex items-start sm:items-center gap-3">
+                    <div class="w-8 h-8 rounded-xl kpi-icon-warning flex items-center justify-center shrink-0">
+                        <i class="fas fa-user-plus text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-[var(--status-warning-text)]">
+                            No se encontró representante con documento {{ builtSearchCedula }}
+                        </p>
+                        <p class="text-[11px] text-muted font-semibold mt-0.5">
+                            Completa los datos a continuación para registrar y asignar al representante legal.
+                        </p>
+                    </div>
+                </div>
+
                 <!-- Encabezado del Formulario -->
-                <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                <div class="flex items-start justify-between gap-4 border-b border-[var(--ui-border)] pb-4">
                     <div class="flex-1 min-w-0 pr-1">
-                        <h4 class="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                            <span class="w-7 h-7 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-black shrink-0">
-                                <i class="fas fa-user-plus"></i>
+                        <h4 class="text-sm font-extrabold text-main uppercase tracking-wider flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg kpi-icon-primary flex items-center justify-center text-xs font-bold shrink-0">
+                                <i class="fas" :class="isEditing ? 'fa-user-edit' : 'fa-user-plus'"></i>
                             </span>
-                            <span class="truncate">Representante Legal</span>
+                            <span class="truncate">{{ isEditing ? `Editar ${entityLabel}` : `Registrar ${entityLabel}` }}</span>
                         </h4>
-                        <p class="text-xs text-slate-400 font-bold mt-1">
-                            Complete los datos requeridos (*) para registrar y asignar al representante legal
+                        <p class="text-xs text-muted font-semibold mt-1">
+                            {{ isEditing ? `Actualice los datos de ${entityLabel.toLowerCase()} y guarde los cambios` : `Complete los datos requeridos (*) para registrar y asignar a ${entityLabel.toLowerCase()}` }}
                         </p>
                     </div>
 
                     <button
                         type="button"
-                        @click="showCreateForm = false"
-                        class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/80 hover:border-rose-200 flex items-center justify-center shrink-0 transition-all shadow-xs"
+                        @click="cancelCreateOrEdit(); notFound = false"
+                        class="w-8 h-8 rounded-xl bg-[var(--ui-bg-subtle)] hover:bg-[var(--status-danger-soft)] text-muted hover:text-[var(--status-danger)] border border-[var(--ui-border)] flex items-center justify-center shrink-0 transition-all cursor-pointer"
                         title="Cerrar formulario"
                         aria-label="Cerrar formulario"
                     >
@@ -537,25 +677,22 @@ function submitCreate() {
 
                 <!-- 1. IDENTIFICACIÓN Y PARENTESCO -->
                 <div class="space-y-4">
-                    <div class="flex items-center gap-2 text-xs font-black text-slate-700 uppercase tracking-wider border-b border-slate-100 pb-2">
-                        <i class="fas fa-id-card text-primary-500"></i>
+                    <div class="flex items-center gap-2 text-xs font-bold text-main uppercase tracking-wider border-b border-[var(--ui-border-subtle)] pb-2">
+                        <i class="fas fa-id-card text-inst"></i>
                         <span>1. Datos de Identificación y Filiación</span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                         <!-- Cédula / Documento (Criterio de búsqueda bloqueado no editable) -->
                         <div class="space-y-1.5">
-                            <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1 flex items-center justify-between">
-                                <span>Cédula de Identidad <span class="text-red-500">*</span></span>
-                                <!-- <span class="text-[10px] text-amber-600 font-black flex items-center gap-1">
-                                    <i class="fas fa-lock text-[9px]"></i> Criterio de búsqueda
-                                </span> -->
+                            <label class="text-[11px] font-bold text-muted uppercase tracking-wider ml-1 flex items-center justify-between">
+                                <span>Cédula de Identidad <span class="text-[var(--status-danger)]">*</span></span>
                             </label>
-                            <div class="flex items-center bg-slate-100/90 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-slate-700 select-none shadow-inner cursor-not-allowed">
-                                <span class="px-2.5 py-0.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-black mr-2.5">
+                            <div class="flex items-center bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-2xl px-3.5 py-2.5 text-main select-none cursor-not-allowed">
+                                <span class="px-2.5 py-0.5 rounded-lg bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-inst text-xs font-extrabold mr-2.5">
                                     {{ form.doc_type }}-
                                 </span>
-                                <span class="text-sm font-black tracking-wider text-slate-800 flex-1">
+                                <span class="text-sm font-extrabold tracking-wider text-main flex-1 tabular-nums">
                                     {{ form.doc_number }}
                                 </span>
                                 <i class="fas fa-lock text-slate-400 text-xs" title="No modificable porque es el criterio de búsqueda"></i>
@@ -564,7 +701,7 @@ function submitCreate() {
                         </div>
 
                         <!-- Parentesco con el Estudiante -->
-                        <div class="space-y-1.5">
+                        <div v-if="!lockRelationship" class="space-y-1.5">
                             <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
                                 Parentesco con el Alumno <span class="text-red-500">*</span>
                             </label>
@@ -613,56 +750,8 @@ function submitCreate() {
                             </div>
                         </div>
 
-                        <!-- Nombres -->
-                        <div class="space-y-1.5">
-                            <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                                Nombres <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                v-model="form.first_name"
-                                @input="form.first_name = ($event.target.value || '').toUpperCase(); delete createErrors.first_name"
-                                type="text"
-                                placeholder="EJ: MARÍA TERESA"
-                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all"
-                                :class="createErrors.first_name ? 'border-red-300 bg-red-50/20' : ''"
-                            />
-                            <p v-if="createErrors.first_name" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.first_name[0] }}</p>
-                        </div>
-
-                        <!-- Apellidos -->
-                        <div class="space-y-1.5">
-                            <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                                Apellidos <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                v-model="form.last_name"
-                                @input="form.last_name = ($event.target.value || '').toUpperCase(); delete createErrors.last_name"
-                                type="text"
-                                placeholder="EJ: RODRÍGUEZ PÉREZ"
-                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all"
-                                :class="createErrors.last_name ? 'border-red-300 bg-red-50/20' : ''"
-                            />
-                            <p v-if="createErrors.last_name" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.last_name[0] }}</p>
-                        </div>
-
-                        <!-- Lugar de Nacimiento -->
-                        <div class="space-y-1.5">
-                            <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                                Lugar de Nacimiento <span class="text-red-500">*</span>
-                            </label>
-                            <input
-                                v-model="form.birth_place"
-                                @input="form.birth_place = ($event.target.value || '').toUpperCase(); delete createErrors.birth_place"
-                                type="text"
-                                placeholder="EJ: BARQUISIMETO, EDO. LARA"
-                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all"
-                                :class="createErrors.birth_place ? 'border-red-300 bg-red-50/20' : ''"
-                            />
-                            <p v-if="createErrors.birth_place" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.birth_place[0] }}</p>
-                        </div>
-
-                        <!-- Fecha de Nacimiento (con indicador de edad) -->
-                        <div class="space-y-1.5 md:col-span-2 lg:col-span-1">
+                        <!-- Fecha de Nacimiento (en fila 1 cuando Parentesco está oculto) -->
+                        <div v-if="lockRelationship" class="space-y-1.5">
                             <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1 flex items-center justify-between">
                                 <span>Fecha de Nacimiento <span class="text-red-500">*</span></span>
                                 <span v-if="calculatedAge !== null" class="text-xs font-black text-primary-600 bg-primary-50 px-2 py-0.5 rounded-lg">
@@ -680,6 +769,73 @@ function submitCreate() {
                             />
                             <p v-if="createErrors.birth_date" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.birth_date[0] }}</p>
                         </div>
+
+                        <!-- Nombres, Apellidos y Fecha de Nacimiento (sin huecos tanto con o sin Parentesco) -->
+                        <div class="md:col-span-2 lg:col-span-3 grid grid-cols-1 gap-5" :class="lockRelationship ? 'md:grid-cols-2' : 'md:grid-cols-3'">
+                            <!-- Nombres -->
+                            <div class="space-y-1.5">
+                                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                                    Nombres <span class="text-red-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.first_name"
+                                    @input="form.first_name = ($event.target.value || '').toUpperCase(); delete createErrors.first_name"
+                                    type="text"
+                                    placeholder="EJ: MARÍA TERESA"
+                                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all"
+                                    :class="createErrors.first_name ? 'border-red-300 bg-red-50/20' : ''"
+                                />
+                                <p v-if="createErrors.first_name" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.first_name[0] }}</p>
+                            </div>
+
+                            <!-- Apellidos -->
+                            <div class="space-y-1.5">
+                                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                                    Apellidos <span class="text-red-500">*</span>
+                                </label>
+                                <input
+                                    v-model="form.last_name"
+                                    @input="form.last_name = ($event.target.value || '').toUpperCase(); delete createErrors.last_name"
+                                    type="text"
+                                    placeholder="EJ: RODRÍGUEZ PÉREZ"
+                                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all"
+                                    :class="createErrors.last_name ? 'border-red-300 bg-red-50/20' : ''"
+                                />
+                                <p v-if="createErrors.last_name" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.last_name[0] }}</p>
+                            </div>
+
+                            <!-- Fecha de Nacimiento (en fila 2 si hay Parentesco) -->
+                            <div v-if="!lockRelationship" class="space-y-1.5">
+                                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1 flex items-center justify-between">
+                                    <span>Fecha de Nacimiento <span class="text-red-500">*</span></span>
+                                    <span v-if="calculatedAge !== null" class="text-xs font-black text-primary-600 bg-primary-50 px-2 py-0.5 rounded-lg">
+                                        {{ calculatedAge }} años
+                                    </span>
+                                </label>
+                                <input
+                                    v-model="form.birth_date"
+                                    @change="validateBirthDate"
+                                    :min="minBirthDate"
+                                    :max="maxBirthDate"
+                                    type="date"
+                                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none transition-all cursor-pointer"
+                                    :class="createErrors.birth_date ? 'border-red-300 bg-red-50/20' : ''"
+                                />
+                                <p v-if="createErrors.birth_date" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.birth_date[0] }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Lugar de Nacimiento (Estado -> Municipio -> Parroquia -> Lugar exacto) -->
+                        <div class="md:col-span-2 lg:col-span-3">
+                            <BirthPlaceSelector
+                                :nationality="form.nationality"
+                                v-model:parish-id="form.birth_parish_id"
+                                v-model:birth-place="form.birth_place"
+                                :error="createErrors.birth_parish_id?.[0] || createErrors.birth_place?.[0] || ''"
+                                @update:parish-id="delete createErrors.birth_parish_id; delete createErrors.birth_place"
+                                @update:birth-place="delete createErrors.birth_place"
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -696,21 +852,30 @@ function submitCreate() {
                             <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
                                 Nivel de Instrucción <span class="text-red-500">*</span>
                             </label>
-                            <select
-                                v-model="form.education_level"
-                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none cursor-pointer uppercase transition-all"
-                                :class="createErrors.education_level ? 'border-red-300 bg-red-50/20' : ''"
-                            >
-                                <option value="" disabled>Seleccione nivel...</option>
-                                <option value="SIN INSTRUCCION">SIN INSTRUCCIÓN</option>
-                                <option value="PRIMARIA">PRIMARIA</option>
-                                <option value="SECUNDARIA">SECUNDARIA</option>
-                                <option value="BACHILLER">BACHILLER</option>
-                                <option value="TECNICO MEDIO">TÉCNICO MEDIO</option>
-                                <option value="T.S.U.">T.S.U.</option>
-                                <option value="UNIVERSITARIO">UNIVERSITARIO</option>
-                                <option value="POSTGRADO">POSTGRADO</option>
-                            </select>
+                            <div class="flex gap-2">
+                                <select
+                                    v-model="form.education_level"
+                                    class="flex-1 bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none cursor-pointer uppercase transition-all"
+                                    :class="createErrors.education_level ? 'border-red-300 bg-red-50/20' : ''"
+                                >
+                                    <option value="" disabled>Seleccione nivel...</option>
+                                    <option value="SIN INSTRUCCION">SIN INSTRUCCIÓN</option>
+                                    <option value="PRIMARIA">PRIMARIA</option>
+                                    <option value="SECUNDARIA">SECUNDARIA</option>
+                                    <option value="BACHILLER">BACHILLER</option>
+                                    <option value="TECNICO MEDIO">TÉCNICO MEDIO</option>
+                                    <option value="T.S.U.">T.S.U.</option>
+                                    <option value="UNIVERSITARIO">UNIVERSITARIO</option>
+                                    <option value="POSTGRADO">POSTGRADO</option>
+                                </select>
+                                <select
+                                    v-model="form.education_status"
+                                    class="w-32 bg-slate-50 border-2 border-slate-200 rounded-2xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:border-primary-400 focus:bg-white outline-none cursor-pointer uppercase transition-all"
+                                >
+                                    <option value="COMPLETA">COMPLETA</option>
+                                    <option value="INCOMPLETA">INCOMPLETA</option>
+                                </select>
+                            </div>
                             <p v-if="createErrors.education_level" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.education_level[0] }}</p>
                         </div>
 
@@ -865,20 +1030,56 @@ function submitCreate() {
                             <p v-if="createErrors.email" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.email[0] }}</p>
                         </div>
 
-                        <!-- Dirección de Habitación del Representante (Ocupa las 3 columnas) -->
-                        <div class="space-y-1.5 md:col-span-3">
-                            <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
-                                Dirección Exacta de Habitación <span class="text-red-500">*</span>
-                            </label>
-                            <textarea
-                                v-model="form.address"
-                                @input="form.address = ($event.target.value || '').toUpperCase(); delete createErrors.address"
-                                rows="2"
-                                placeholder="EJ: CALLE 4, SECTOR EL MOLINO, CASA N° 12"
-                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all resize-none"
-                                :class="createErrors.address ? 'border-red-300 bg-red-50/20' : ''"
-                            ></textarea>
-                            <p v-if="createErrors.address" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.address[0] }}</p>
+                        <!-- Dirección de Habitación (Estado -> Municipio -> Parroquia -> Dirección Exacta) -->
+                        <div class="md:col-span-3">
+                            <BirthPlaceSelector
+                                label="Dirección de Habitación"
+                                detail-placeholder="AV., CALLE, SECTOR, CASA N° (OBLIGATORIO)"
+                                always-geo
+                                v-model:parish-id="form.address_parish_id"
+                                v-model:birth-place="form.address"
+                                :error="createErrors.address_parish_id?.[0] || createErrors.address?.[0] || ''"
+                                @update:parish-id="delete createErrors.address_parish_id"
+                                @update:birth-place="delete createErrors.address"
+                            />
+                        </div>
+
+                        <!-- Condición médica u otra índole (Ficha Física) -->
+                        <div class="space-y-2 md:col-span-3 pt-2 border-t border-slate-100">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <label class="text-[11px] font-black text-slate-500 uppercase tracking-wider ml-1">
+                                    ¿Presenta alguna condición médica u otra índole?
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        @click="form.has_health_condition = true"
+                                        :class="form.has_health_condition ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-50 text-slate-600 border-slate-200'"
+                                        class="px-4 py-1.5 rounded-xl border text-xs font-black uppercase transition-all"
+                                    >
+                                        Sí
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="form.has_health_condition = false; form.health_condition_detail = ''; delete createErrors.health_condition_detail"
+                                        :class="!form.has_health_condition ? 'bg-slate-700 text-white border-slate-700' : 'bg-slate-50 text-slate-600 border-slate-200'"
+                                        class="px-4 py-1.5 rounded-xl border text-xs font-black uppercase transition-all"
+                                    >
+                                        No
+                                    </button>
+                                </div>
+                            </div>
+                            <div v-if="form.has_health_condition" class="space-y-1">
+                                <input
+                                    v-model="form.health_condition_detail"
+                                    @input="form.health_condition_detail = ($event.target.value || '').toUpperCase(); delete createErrors.health_condition_detail"
+                                    type="text"
+                                    placeholder="INDIQUE CUÁL CONDICIÓN MÉDICA O DE OTRA ÍNDOLE PRESENTA..."
+                                    class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 uppercase focus:border-primary-400 focus:bg-white outline-none transition-all"
+                                    :class="createErrors.health_condition_detail ? 'border-red-300 bg-red-50/20' : ''"
+                                />
+                                <p v-if="createErrors.health_condition_detail" class="text-xs text-red-500 font-bold ml-1">{{ createErrors.health_condition_detail[0] }}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -887,7 +1088,7 @@ function submitCreate() {
                 <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                     <button
                         type="button"
-                        @click="showCreateForm = false"
+                        @click="cancelCreateOrEdit"
                         class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-black uppercase tracking-wider transition-all"
                     >
                         Cancelar
@@ -900,11 +1101,10 @@ function submitCreate() {
                     >
                         <i v-if="saving" class="fas fa-circle-notch fa-spin"></i>
                         <i v-else class="fas fa-save"></i>
-                        Guardar
+                        {{ isEditing ? 'Guardar Cambios' : 'Guardar' }}
                     </button>
                 </div>
             </div>
-        </div>
 
         <p v-if="error" class="text-xs text-red-500 font-bold ml-1">{{ error }}</p>
     </div>

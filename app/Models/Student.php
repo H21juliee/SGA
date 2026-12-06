@@ -19,13 +19,17 @@ class Student extends Model
         'nationality',
         'birth_date',
         'birth_place',
+        'birth_parish_id',
         'gender',
         'address',
+        'address_parish_id',
         'community_id',
         'email',
         'phone_home',
         'phone_mobile',
         'guardian_id',
+        'mother_id',
+        'father_id',
         'photo_url',
         'status',
         'entry_type',
@@ -51,6 +55,36 @@ class Student extends Model
     public function guardian(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Guardian::class);
+    }
+
+    public function mother(): BelongsTo
+    {
+        return $this->belongsTo(Guardian::class, 'mother_id');
+    }
+
+    public function father(): BelongsTo
+    {
+        return $this->belongsTo(Guardian::class, 'father_id');
+    }
+
+    public function birthParish(): BelongsTo
+    {
+        return $this->belongsTo(Parish::class, 'birth_parish_id');
+    }
+
+    public function addressParish(): BelongsTo
+    {
+        return $this->belongsTo(Parish::class, 'address_parish_id');
+    }
+
+    public function getFullBirthPlaceAttribute(): ?string
+    {
+        return \App\Support\BirthPlaceHelper::format($this->birthParish, $this->birth_place);
+    }
+
+    public function getFullAddressAttribute(): ?string
+    {
+        return \App\Support\BirthPlaceHelper::format($this->addressParish, $this->address);
     }
 
     public function community(): \Illuminate\Database\Eloquent\Relations\BelongsTo
