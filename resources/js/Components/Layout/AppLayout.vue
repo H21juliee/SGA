@@ -28,7 +28,7 @@
                         </template>
                         <template v-else>
                             <img
-                                src="/pwa-192x192.png"
+                                src="/pwa-192x192.png?v=lembra1"
                                 alt="LEMBRA"
                                 class="w-9 h-9 rounded-xl object-cover shadow-sm border border-[var(--ui-border)] shrink-0"
                             />

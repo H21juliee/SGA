@@ -67,7 +67,7 @@ function dismissBanner() {
         >
             <div class="flex items-start gap-3.5">
                 <img
-                    src="/pwa-192x192.png"
+                    src="/pwa-192x192.png?v=lembra1"
                     alt="LEMBRA"
                     class="w-12 h-12 rounded-xl object-cover shadow-sm flex-shrink-0 border border-[var(--ui-border)]"
                 />
