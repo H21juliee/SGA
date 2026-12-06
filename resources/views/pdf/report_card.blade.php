@@ -382,7 +382,7 @@
         </table>
         
         <div class="footer-text">
-            Documento generado por el Sistema de Gestión Académica — {{ now()->format('d/m/Y H:i') }}
+            Documento generado por LEMBRA — Registro académico confiable, gestión escolar transparente · {{ now()->format('d/m/Y H:i') }}
         </div>
 
     </div>

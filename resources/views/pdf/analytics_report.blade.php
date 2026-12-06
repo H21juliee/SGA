@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Informe Estadístico - {{ $schoolYear->name ?? 'SGA' }}</title>
+    <title>Informe Estadístico - {{ $schoolYear->name ?? 'LEMBRA' }}</title>
     <style>
         @page { margin: 25px 30px; }
         body {
@@ -134,7 +134,7 @@
                     </div>
                 </td>
                 <td style="width: 25%; text-align: right; vertical-align: top;">
-                    <div style="font-size: 8px; color: #7f8c8d;">SGA Académico</div>
+                    <div style="font-size: 8px; color: #7f8c8d;">LEMBRA · Registro y Control Académico</div>
                 </td>
             </tr>
         </table>

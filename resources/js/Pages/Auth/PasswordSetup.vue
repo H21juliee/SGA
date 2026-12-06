@@ -213,7 +213,7 @@ function submit() {
             <!-- Footer -->
             <div class="text-center mt-8">
                 <p class="text-muted font-bold text-[10px] uppercase tracking-[0.2em]">
-                    SGA © 2026 — Configuración de Seguridad
+                    LEMBRA © 2026 — Configuración de Seguridad
                 </p>
             </div>
         </div>

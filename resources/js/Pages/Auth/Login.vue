@@ -170,21 +170,42 @@ function submit() {
                         <!-- School Logo (if uploaded) -->
                         <template v-if="$page.props.school?.logo_path">
                             <div class="relative z-10 text-center">
-                                <img :src="'/storage/' + $page.props.school.logo_path" alt="Logo del Plantel" class="w-auto h-44 md:h-56 object-contain drop-shadow-lg rounded-2xl mx-auto" />
-                                <h1 class="text-xl font-extrabold text-main tracking-tight leading-tight text-center mt-5">
-                                    Sistema de <br/><span class="text-inst">Gestión Académica</span>
+                                <img :src="'/storage/' + $page.props.school.logo_path" alt="Logo del Plantel" class="w-auto h-40 md:h-48 object-contain drop-shadow-lg rounded-2xl mx-auto" />
+                                <h1 class="text-2xl font-extrabold text-inst tracking-tight leading-tight text-center mt-5">
+                                    LEMBRA
                                 </h1>
+                                <p class="text-xs font-bold text-main mt-1">
+                                    Liceo “Luis Enrique Márquez Barillas”
+                                </p>
+                                <p class="text-[11px] font-semibold text-muted uppercase tracking-wider mt-0.5">
+                                    Registro y Control Académico
+                                </p>
+                                <div class="mt-4 inline-block px-4 py-1.5 rounded-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-xs italic text-muted">
+                                    “Registro académico confiable, gestión escolar transparente.”
+                                </div>
                             </div>
                         </template>
                         
-                        <!-- SGA Official Logo -->
+                        <!-- LEMBRA Official Logo -->
                         <template v-else>
                             <div class="text-center flex flex-col items-center justify-center p-2">
                                 <img 
-                                    src="/pwa-512x512.png" 
-                                    alt="SGA - Sistema de Gestión Académica" 
-                                    class="w-48 h-48 sm:w-56 sm:h-56 md:w-64 md:h-64 object-contain drop-shadow-xl hover:scale-105 transition-transform duration-500" 
+                                    src="/images/lembra-logo.png" 
+                                    alt="LEMBRA — Registro y Control Académico" 
+                                    class="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl object-cover drop-shadow-xl hover:scale-105 transition-transform duration-500 border border-[var(--ui-border)]" 
                                 />
+                                <h1 class="text-2xl font-extrabold text-inst tracking-tight leading-tight mt-5">
+                                    LEMBRA
+                                </h1>
+                                <p class="text-xs font-bold text-main mt-1">
+                                    Liceo “Luis Enrique Márquez Barillas”
+                                </p>
+                                <p class="text-[11px] font-semibold text-muted uppercase tracking-wider mt-0.5">
+                                    Registro y Control Académico
+                                </p>
+                                <div class="mt-4 inline-block px-4 py-1.5 rounded-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-xs italic text-muted">
+                                    “Registro académico confiable, gestión escolar transparente.”
+                                </div>
                             </div>
                         </template>
                     </div>
@@ -304,7 +325,7 @@ function submit() {
             <!-- Footer -->
             <div class="text-center mt-8">
                 <p class="text-muted font-bold text-[10px] uppercase tracking-[0.2em]">
-                    SGA © 2026 — Sistema de Gestión Académica
+                    LEMBRA © 2026 — Registro y Control Académico
                 </p>
             </div>
         </div>

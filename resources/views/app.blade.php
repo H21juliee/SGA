@@ -3,16 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <meta name="description" content="Sistema de Gestión Académica - Control de Notas, Matrícula y Evaluaciones">
+    <meta name="description" content="LEMBRA — Liceo “Luis Enrique Márquez Barillas”. Registro académico confiable, gestión escolar transparente.">
 
-    <title inertia>{{ config('app.name', 'SGA') }}</title>
+    <title inertia>{{ config('app.name', 'LEMBRA') }}</title>
 
     <!-- PWA & Mobile Web App Meta Tags -->
     <meta name="theme-color" content="#003399">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="SGA">
+    <meta name="apple-mobile-web-app-title" content="LEMBRA">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">

@@ -29,14 +29,14 @@
                         <template v-else>
                             <img
                                 src="/pwa-192x192.png"
-                                alt="SGA"
+                                alt="LEMBRA"
                                 class="w-9 h-9 rounded-xl object-cover shadow-sm border border-[var(--ui-border)] shrink-0"
                             />
                         </template>
                         <div class="min-w-0">
-                            <div class="font-extrabold text-main text-base leading-none tracking-tight">SGA</div>
-                            <div class="text-[10px] font-semibold text-muted tracking-widest uppercase mt-1 truncate">
-                                Gestión Académica
+                            <div class="font-extrabold text-main text-base leading-none tracking-tight">LEMBRA</div>
+                            <div class="text-[10px] font-semibold text-muted tracking-wider uppercase mt-1 truncate">
+                                Registro y Control Académico
                             </div>
                         </div>
                     </Link>
@@ -192,10 +192,10 @@
                         </template>
                         <div class="min-w-0">
                             <h1 class="text-sm sm:text-base font-bold text-main leading-tight truncate">
-                                {{ title || 'Sistema de Gestión Académica' }}
+                                {{ title || 'LEMBRA' }}
                             </h1>
                             <p class="text-[11px] sm:text-xs text-muted mt-0.5 truncate">
-                                {{ subtitle || 'Sistema de Gestión Académica' }}
+                                {{ subtitle || 'Registro y Control Académico' }}
                             </p>
                         </div>
                     </div>

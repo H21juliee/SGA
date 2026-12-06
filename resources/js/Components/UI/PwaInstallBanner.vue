@@ -68,12 +68,12 @@ function dismissBanner() {
             <div class="flex items-start gap-3.5">
                 <img
                     src="/pwa-192x192.png"
-                    alt="SGA"
+                    alt="LEMBRA"
                     class="w-12 h-12 rounded-xl object-cover shadow-sm flex-shrink-0 border border-[var(--ui-border)]"
                 />
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between">
-                        <h4 class="text-sm font-bold text-main leading-tight">Instalar App SGA</h4>
+                        <h4 class="text-sm font-bold text-main leading-tight">Instalar App LEMBRA</h4>
                         <button
                             @click="dismissBanner"
                             class="text-muted hover:text-main transition-colors p-1"

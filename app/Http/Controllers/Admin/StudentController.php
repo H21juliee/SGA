@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Students\SaveStudentAction;
 use App\Enums\EnrollmentStatus;
+use App\Enums\EnrollmentType;
 use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreStudentRequest;
@@ -424,9 +425,14 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
         $prevStatus = $latestPrevious?->status instanceof EnrollmentStatus
             ? $latestPrevious->status->value
             : (string) ($latestPrevious?->status ?? '');
-        $enrollType = strtoupper((string) ($currentEnrollment?->enrollment_type ?? ''));
+        $rawEnrollType = $currentEnrollment?->enrollment_type;
+        $enrollType = strtoupper(
+            $rawEnrollType instanceof EnrollmentType
+                ? $rawEnrollType->value
+                : (string) ($rawEnrollType ?? '')
+        );
 
-        if (in_array($enrollType, ['REPEATING', 'REP'], true) || (!$currentEnrollment && $prevStatus === EnrollmentStatus::FAILED->value)) {
+        if (in_array($enrollType, ['REPEATER', 'REPEATING', 'REP'], true) || (!$currentEnrollment && $prevStatus === EnrollmentStatus::FAILED->value)) {
             $conditionLabel = 'Repitiente';
         } elseif ($previousEnrollments->isNotEmpty()) {
             $conditionLabel = 'Regular';

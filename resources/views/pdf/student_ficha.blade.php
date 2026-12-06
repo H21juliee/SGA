@@ -206,7 +206,7 @@
             '</span> <span class="nw">No' .
             $o($isNo) .
             '</span>';
-        $up = fn($v): string => strtoupper((string) $v);
+        $up = fn($v): string => strtoupper($v instanceof \BackedEnum ? (string) $v->value : (string) $v);
         $fmtDate = fn($d): string => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '____/____/______';
         $age = fn($d): string => $d ? (string) \Carbon\Carbon::parse($d)->age : '';
         $val = fn($v, string $fallback = ''): string => e($v !== null && $v !== '' ? $v : $fallback);
@@ -218,7 +218,7 @@
                 ($student->targetGradeLevel?->order_num ?? 0));
         $sectionName = $currentEnrollment?->section?->name ?? '';
         $enrollType = $up($currentEnrollment?->enrollment_type);
-        $isRep = in_array($enrollType, ['REPEATING', 'REP'], true);
+        $isRep = in_array($enrollType, ['REPEATER', 'REPEATING', 'REP'], true);
         $isNI =
             !$isRep &&
             ($student->entry_type === 'new' || $student->entry_type === 'transfer') &&
@@ -882,7 +882,7 @@
             Notas Certificadas sólo para estudiantes de nuevo ingreso que cursarán estudios de Segundo a Quinto Año; el
             Boletín sólo para estudiantes regulares que cursarán estudios de Segundo a Quinto Año.
         </p>
-        <div class="code">Generado por SGA · {{ now()->format('d/m/Y h:i A') }}</div>
+        <div class="code">Generado por LEMBRA · {{ now()->format('d/m/Y h:i A') }}</div>
     </div>
 </body>
 

@@ -301,7 +301,7 @@ function submitReset() {
             <!-- Footer -->
             <div class="text-center mt-5">
                 <p class="text-muted font-bold text-[10px] uppercase tracking-[0.2em]">
-                    SGA © 2026 — Recuperación de Acceso
+                    LEMBRA © 2026 — Recuperación de Acceso
                 </p>
             </div>
         </div>

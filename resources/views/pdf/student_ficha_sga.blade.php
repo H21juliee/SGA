@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Ficha Integral SGA - {{ $student->full_name }}</title>
+    <title>Ficha Integral LEMBRA - {{ $student->full_name }}</title>
     <style>
         @page {
             size: letter portrait;
@@ -264,7 +264,7 @@
 <body>
     @php
         $p = $profile;
-        $schoolName = strtoupper($settings['school_name'] ?? 'SISTEMA DE GESTIÓN ACADÉMICA');
+        $schoolName = strtoupper($settings['school_name'] ?? 'LICEO “LUIS ENRIQUE MÁRQUEZ BARILLAS”');
         $schoolAddress = strtoupper($settings['school_address'] ?? ($settings['address'] ?? ''));
         $schoolCode = strtoupper($settings['school_code'] ?? ($settings['dea_code'] ?? ''));
 
@@ -340,7 +340,7 @@
                     @if ($logoBase64)
                         <img src="{{ $logoBase64 }}" class="logo-img" alt="Logo">
                     @else
-                        <span style="font-size: 9pt; font-weight: bold; color: #003399;">SGA</span>
+                        <span style="font-size: 8pt; font-weight: bold; color: #003399;">LEMBRA</span>
                     @endif
                 </div>
             </td>
@@ -695,7 +695,7 @@
     </table>
 
     <div class="footer">
-        Documento generado por SGA · {{ $schoolName }} · {{ now()->format('d/m/Y h:i A') }}
+        Documento generado por LEMBRA · {{ $schoolName }} · {{ now()->format('d/m/Y h:i A') }}
     </div>
 </body>
 

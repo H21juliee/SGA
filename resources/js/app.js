@@ -8,15 +8,15 @@ import '../css/app.css';
 registerSW({
     immediate: true,
     onNeedRefresh() {
-        console.log('[SGA PWA] Nueva versión disponible.');
+        console.log('[LEMBRA PWA] Nueva versión disponible.');
     },
     onOfflineReady() {
-        console.log('[SGA PWA] Aplicación lista para operar sin conexión.');
+        console.log('[LEMBRA PWA] Aplicación lista para operar sin conexión.');
     },
 });
 
 createInertiaApp({
-    title: (title) => title ? `${title} — SGA` : 'SGA - Sistema de Gestión Académica',
+    title: (title) => title ? `${title} — LEMBRA` : 'LEMBRA — Registro y Control Académico',
     resolve: (name) => resolvePageComponent(`./Pages/${name}.vue`, import.meta.glob('./Pages/**/*.vue')),
     setup({ el, App, props, plugin }) {
         const app = createApp({ render: () => h(App, props) })
