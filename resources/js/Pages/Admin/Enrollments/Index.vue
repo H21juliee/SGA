@@ -21,6 +21,7 @@ const searchStudent = ref('')
 const searchEnrolled = ref('')
 const sortCol = ref('student')
 const sortDir = ref('asc')
+const mobileTab = ref('enrolled') // 'enrolled' | 'available'
 
 const form = useForm({
     section_id: sectionId.value,
@@ -35,6 +36,14 @@ const targetEnrollment = ref(null)
 const selectedGradeLevelName = computed(() => {
     const g = (props.gradeLevels || []).find(item => String(item.id) === String(gradeLevelId.value))
     return g ? g.name : ''
+})
+
+const isFirstYear = computed(() => {
+    const g = (props.gradeLevels || []).find(item => String(item.id) === String(gradeLevelId.value))
+    if (!g) return false
+    if (Number(g.order) === 1) return true
+    const name = (g.name || '').toLowerCase()
+    return name.includes('1er') || name.includes('primer') || name.startsWith('1°') || name.startsWith('1 ')
 })
 
 function onAutoEnrolled() {
@@ -186,7 +195,7 @@ function destroy(id) {
             <div class="flex flex-col lg:flex-row gap-4 items-center justify-end">
                 <div v-if="activeYear" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
                     <button
-                        v-if="$can('enrollments.create') && gradeLevelId && sections.length > 0 && availableStudents.length > 0"
+                        v-if="$can('enrollments.create') && gradeLevelId && isFirstYear && sections.length > 0 && availableStudents.length > 0"
                         type="button"
                         @click="showAutoEnrollModal = true"
                         class="px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
@@ -204,31 +213,35 @@ function destroy(id) {
                         Nuevo Estudiante
                     </Link>
 
-                    <div class="relative flex-1 sm:min-w-[180px]">
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 absolute -top-5">Año (Nivel)</label>
-                        <select 
-                            v-model="gradeLevelId" 
-                            @change="onGradeChange" 
-                            class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm"
-                        >
-                            <option value="">Seleccionar Nivel...</option>
-                            <option v-for="grade in gradeLevels" :key="grade.id" :value="grade.id">{{ grade.name }}</option>
-                        </select>
-                        <i class="fas fa-layer-group absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+                    <div class="flex-1 sm:min-w-[180px] sm:relative">
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 sm:mb-0 sm:absolute sm:-top-5">Año (Nivel)</label>
+                        <div class="relative">
+                            <select 
+                                v-model="gradeLevelId" 
+                                @change="onGradeChange" 
+                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm"
+                            >
+                                <option value="">Seleccionar Nivel...</option>
+                                <option v-for="grade in gradeLevels" :key="grade.id" :value="grade.id">{{ grade.name }}</option>
+                            </select>
+                            <i class="fas fa-layer-group absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+                        </div>
                     </div>
 
-                    <div class="relative flex-1 sm:min-w-[180px]">
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 absolute -top-5">Sección</label>
-                        <select 
-                            v-model="sectionId" 
-                            @change="loadData" 
-                            class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm disabled:opacity-50 disabled:bg-slate-50" 
-                            :disabled="!gradeLevelId"
-                        >
-                            <option value="">Seleccionar Sección...</option>
-                            <option v-for="sec in sections" :key="sec.id" :value="sec.id">{{ sec.name }}</option>
-                        </select>
-                        <i class="fas fa-users absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+                    <div class="flex-1 sm:min-w-[180px] sm:relative">
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1.5 sm:mb-0 sm:absolute sm:-top-5">Sección</label>
+                        <div class="relative">
+                            <select 
+                                v-model="sectionId" 
+                                @change="loadData" 
+                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm disabled:opacity-50 disabled:bg-slate-50" 
+                                :disabled="!gradeLevelId"
+                            >
+                                <option value="">Seleccionar Sección...</option>
+                                <option v-for="sec in sections" :key="sec.id" :value="sec.id">{{ sec.name }}</option>
+                            </select>
+                            <i class="fas fa-users absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -250,18 +263,55 @@ function destroy(id) {
                 <p class="text-slate-300 text-sm mt-1">Para ver o matricular estudiantes, primero define el destino académico en los selectores superiores.</p>
             </div>
 
-            <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mt-8">
+            <div v-else class="space-y-4 lg:space-y-0 mt-4 lg:mt-8">
+                <!-- Selector de pestañas solo en móvil (< lg) -->
+                <div class="flex lg:hidden bg-slate-100/90 p-1 rounded-2xl border border-slate-200/80 gap-1">
+                    <button
+                        type="button"
+                        @click="mobileTab = 'enrolled'"
+                        class="flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2"
+                        :class="mobileTab === 'enrolled' ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                    >
+                        <span>Matriculados</span>
+                        <span
+                            class="px-2 py-0.5 rounded-lg text-[10px] font-black"
+                            :class="mobileTab === 'enrolled' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200/70 text-slate-600'"
+                        >
+                            {{ enrollments.length }}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="mobileTab = 'available'"
+                        class="flex-1 py-2.5 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2"
+                        :class="mobileTab === 'available' ? 'bg-white text-primary-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                    >
+                        <span>Por Matricular</span>
+                        <span
+                            class="px-2 py-0.5 rounded-lg text-[10px] font-black"
+                            :class="mobileTab === 'available' ? 'bg-amber-50 text-amber-700' : 'bg-slate-200/70 text-slate-600'"
+                        >
+                            {{ availableStudents.length }}
+                        </span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
                 
                 <!-- Columna Izquierda: Matricular (4/12 de ancho) -->
-                <div class="lg:col-span-4 glass-card rounded-3xl p-6 flex flex-col h-[700px] animate-fade-in-up shadow-xl" style="animation-delay: 100ms">
-                    <div class="flex items-center justify-between gap-3 mb-6">
+                <div
+                    class="lg:col-span-4 glass-card rounded-3xl p-4 sm:p-6 flex-col max-h-[70vh] lg:max-h-none lg:h-[700px] animate-fade-in-up shadow-xl"
+                    :class="mobileTab === 'available' ? 'flex' : 'hidden lg:flex'"
+                    style="animation-delay: 100ms"
+                >
+                    <div class="flex items-center justify-between gap-3 mb-4 sm:mb-6">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-lg shadow-sm">
+                            <div class="w-9 h-9 sm:w-10 sm:h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-base sm:text-lg shadow-sm">
                                 <i class="fas fa-user-clock"></i>
                             </div>
                             <div>
-                                <h3 class="text-lg font-black text-slate-800 leading-tight">Por Matricular</h3>
-                                <p class="text-xs font-medium text-slate-400">Estudiantes sin sección</p>
+                                <h3 class="text-base sm:text-lg font-black text-slate-800 leading-tight">Por Matricular</h3>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400">Estudiantes sin sección</p>
                             </div>
                         </div>
                         <span class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg text-[10px] font-black uppercase tracking-wider border border-amber-200 shadow-sm" :title="availableStudents.length + ' estudiantes disponibles para matricular'">
@@ -269,21 +319,21 @@ function destroy(id) {
                         </span>
                     </div>
 
-                    <div class="relative group mb-4">
+                    <div class="relative group mb-3 sm:mb-4">
                         <input 
                             v-model="searchStudent" 
                             type="text" 
                             placeholder="Buscar por nombre o cédula..." 
-                            class="w-full pl-11 pr-4 py-3 bg-white border-2 border-slate-100 rounded-2xl text-slate-700 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
+                            class="w-full pl-11 pr-4 py-2.5 sm:py-3 bg-white border-2 border-slate-100 rounded-2xl text-slate-700 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
                         >
                         <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-500 transition-colors"></i>
                     </div>
                     
-                    <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-2">
+                    <div class="flex-1 overflow-y-auto pr-1 sm:pr-2 custom-scrollbar space-y-2">
                         <div 
                             v-for="student in filteredStudents" 
                             :key="student.id" 
-                            class="p-4 bg-white border-2 border-slate-100 rounded-2xl hover:border-primary-200 hover:shadow-md transition-all flex justify-between items-center group cursor-default"
+                            class="p-3 sm:p-4 bg-white border-2 border-slate-100 rounded-2xl hover:border-primary-200 hover:shadow-md transition-all flex justify-between items-center group cursor-default"
                         >
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="w-8 h-8 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center text-[10px] font-black shrink-0 group-hover:bg-primary-50 group-hover:text-primary-600 transition-colors shadow-sm border border-slate-200">
@@ -319,10 +369,14 @@ function destroy(id) {
                 </div>
 
                 <!-- Columna Derecha: Matriculados en Sección (8/12 de ancho) -->
-                <div class="lg:col-span-8 flex flex-col h-[700px] animate-fade-in-up" style="animation-delay: 200ms">
+                <div
+                    class="lg:col-span-8 flex-col h-auto lg:h-[700px] animate-fade-in-up"
+                    :class="mobileTab === 'enrolled' ? 'flex' : 'hidden lg:flex'"
+                    style="animation-delay: 200ms"
+                >
                     
                     <!-- Barra Superior Listado -->
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 mb-3 sm:mb-4">
                         <div class="flex items-center gap-3">
                             <span class="px-3 py-1.5 bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-widest rounded-lg border border-emerald-100 shadow-sm flex items-center gap-2">
                                 <i class="fas fa-users opacity-50"></i> {{ enrollments.length }} Matriculados en Sección
@@ -337,11 +391,11 @@ function destroy(id) {
                                     v-model="searchEnrolled" 
                                     type="text" 
                                     placeholder="Buscar matriculado..." 
-                                    class="w-full bg-white border-2 border-slate-100 rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-primary-400 focus:ring-0 outline-none transition-all shadow-sm"
+                                    class="w-full bg-white border-2 border-slate-100 rounded-2xl pl-10 pr-4 py-2 sm:py-2.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-primary-400 focus:ring-0 outline-none transition-all shadow-sm"
                                 >
                             </div>
                             <div class="relative w-full sm:w-48 shrink-0">
-                                <select v-model="sortCol" class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-2.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none shadow-sm cursor-pointer">
+                                <select v-model="sortCol" class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-2 sm:py-2.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none shadow-sm cursor-pointer">
                                     <option value="student">Ordenar por Apellido</option>
                                     <option value="cedula">Ordenar por Cédula</option>
                                     <option value="enrolled_at">Ordenar por Fecha</option>
@@ -352,8 +406,8 @@ function destroy(id) {
                     </div>
 
                     <!-- Lista de Tarjetas (Roster) -->
-                    <div class="flex-1 overflow-y-auto custom-scrollbar space-y-3 pr-2">
-                        <div v-if="processedEnrollments.length === 0" class="glass-card rounded-3xl p-16 text-center">
+                    <div class="lg:flex-1 lg:overflow-y-auto custom-scrollbar space-y-2.5 sm:space-y-3 lg:pr-2">
+                        <div v-if="processedEnrollments.length === 0" class="glass-card rounded-3xl p-12 sm:p-16 text-center">
                             <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-200">
                                 <i class="fas fa-users-slash text-2xl"></i>
                             </div>
@@ -364,14 +418,14 @@ function destroy(id) {
                         <div 
                             v-for="(enrollment, idx) in processedEnrollments" 
                             :key="enrollment.id"
-                            class="bg-white p-4 rounded-2xl shadow-sm border-2 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group"
+                            class="bg-white p-3 sm:p-4 rounded-2xl shadow-sm border-2 transition-all flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4 group"
                             :class="[
                                 enrollment.status === 'active' ? 'border-slate-100 hover:border-slate-300' : 'border-slate-100 opacity-75 grayscale hover:grayscale-0 hover:border-slate-300'
                             ]"
                         >
                             <!-- Info Estudiante -->
-                            <div class="flex items-center gap-4 flex-1">
-                                <div class="w-10 h-10 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center font-black text-xs shrink-0 shadow-sm border border-slate-200">
+                            <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center font-black text-xs shrink-0 shadow-sm border border-slate-200">
                                     {{ idx + 1 }}
                                 </div>
                                 <div class="min-w-0">
@@ -421,6 +475,7 @@ function destroy(id) {
                         </div>
                     </div>
 
+                </div>
                 </div>
             </div>
         </div>
