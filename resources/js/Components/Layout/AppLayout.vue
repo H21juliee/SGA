@@ -235,20 +235,23 @@
                             </svg>
                         </button>
 
-                        <!-- Usuario Logueado (en móvil muestra logotipo del sistema; en escritorio inicial del usuario) -->
+                        <!-- Logotipo del sistema en móvil (solo logo, sin círculo) -->
+                        <img
+                            :src="$page.props.school?.logo_path ? '/storage/' + $page.props.school.logo_path : '/pwa-192x192.png?v=lembra1'"
+                            alt="LEMBRA"
+                            class="md:hidden w-8 h-8 object-contain shrink-0"
+                            :class="$page.props.school?.logo_path ? 'rounded-[0.4rem]' : 'rounded-lg'"
+                        />
+
+                        <!-- Usuario Logueado (solo escritorio) -->
                         <div
                             :title="`${user?.name ?? ''} (${roles[0] ?? 'Usuario'})`"
-                            class="flex items-center gap-2 p-0.5 sm:pl-2 sm:pr-3 sm:py-1 rounded-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)]"
+                            class="hidden md:flex items-center gap-2 pl-2 pr-3 py-1 rounded-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)]"
                         >
-                            <img
-                                :src="$page.props.school?.logo_path ? '/storage/' + $page.props.school.logo_path : '/pwa-192x192.png?v=lembra1'"
-                                alt="LEMBRA"
-                                class="w-7 h-7 rounded-full object-cover md:hidden shrink-0"
-                            />
-                            <div class="hidden md:flex w-7 h-7 rounded-full btn-inst text-xs font-bold items-center justify-center shrink-0">
+                            <div class="w-7 h-7 rounded-full btn-inst text-xs font-bold flex items-center justify-center shrink-0">
                                 {{ user?.name?.charAt(0)?.toUpperCase() ?? '?' }}
                             </div>
-                            <div class="leading-tight hidden sm:block max-w-[140px]">
+                            <div class="leading-tight max-w-[140px]">
                                 <div class="text-xs font-bold text-main truncate">{{ user?.name }}</div>
                                 <div class="text-[10px] font-semibold text-muted uppercase tracking-wider truncate">
                                     {{ roles[0] ?? '' }}
