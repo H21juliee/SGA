@@ -426,18 +426,6 @@ function toggleAnimated(openList, settledList, id) {
     }
 }
 
-// Automáticamente abrir el primer año y su primera sección si hay datos
-watch(() => props.tree, (newTree) => {
-    if (newTree.length > 0 && openGrades.value.length === 0) {
-        openGrades.value = [newTree[0].id]
-        settledGrades.value = [newTree[0].id]
-        if (newTree[0].sections.length > 0 && openSections.value.length === 0) {
-            openSections.value = [newTree[0].sections[0].id]
-            settledSections.value = [newTree[0].sections[0].id]
-        }
-    }
-}, { immediate: true })
-
 function toggleSection(id) {
     toggleAnimated(openSections, settledSections, id)
 }
@@ -474,15 +462,6 @@ const teacherAllowedGrades = computed(() => {
     if (allowedIds.length === 0) return []
     return props.tree.filter(g => allowedIds.includes(Number(g.id)))
 })
-
-watch(teacherAllowedGrades, (allowed) => {
-    if (allowed.length > 0 && !allowed.some(g => openGrades.value.includes(g.id))) {
-        openGrades.value.push(allowed[0].id)
-        if (!settledGrades.value.includes(allowed[0].id)) {
-            settledGrades.value.push(allowed[0].id)
-        }
-    }
-}, { immediate: true })
 
 function getTeachersOptionsForGrade(gradeId, currentTeacherId = null) {
     const targetGradeId = Number(gradeId)

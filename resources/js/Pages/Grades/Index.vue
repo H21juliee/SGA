@@ -24,6 +24,45 @@ const statusFilter = ref('') // '', 'pending', 'complete', 'partial', 'empty'
 // Default to active lapse if exists, otherwise to 'annual'
 const lapseView = ref(props.openLapseId ? `lapse_${props.openLapseId}` : 'annual')
 
+// Acordeones colapsados por defecto en móvil
+const showMobileFilters = ref(false)
+const showMobileStats = ref(false)
+
+const statusFilterLabels = {
+    '': 'Todos los Estados',
+    pending: 'Pendientes',
+    complete: 'Completadas',
+    partial: 'En Progreso',
+    empty: 'Sin Iniciar',
+}
+
+const mobileFilterPills = computed(() => {
+    const pills = []
+
+    const year = (props.schoolYears || []).find((y) => String(y.id) === String(selectedYearId.value))
+    if (year) pills.push(year.name)
+
+    if (lapseView.value === 'annual') {
+        pills.push('Consolidado Anual')
+    } else {
+        const lapseId = String(lapseView.value).replace('lapse_', '')
+        const lapse = (props.lapses || []).find((l) => String(l.id) === lapseId)
+        if (lapse) pills.push(lapse.name)
+    }
+
+    if (gradeLevelId.value) {
+        const lvl = (gradeLevels.value || []).find((g) => String(g.id) === String(gradeLevelId.value))
+        if (lvl) pills.push(lvl.name)
+    } else {
+        pills.push('Todos los Años')
+    }
+
+    pills.push(sectionName.value ? `Secc. ${sectionName.value}` : 'Todas las Secciones')
+    pills.push(statusFilterLabels[statusFilter.value] || 'Todos los Estados')
+
+    return pills
+})
+
 watch(() => props.openLapseId, (newOpenId) => {
     if (newOpenId && lapseView.value === 'annual') {
         lapseView.value = `lapse_${newOpenId}`
@@ -189,9 +228,38 @@ function changeYear() {
                 -->
             </div>
 
-            <!-- Filters Bar (Compact Dedicated Card) -->
-            <div class="card-modern rounded-2xl p-4 sm:p-5">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <!-- Filters Bar: acordeón en móvil, siempre visible en escritorio -->
+            <div class="card-modern rounded-2xl p-3.5 sm:p-5">
+                <button
+                    type="button"
+                    @click="showMobileFilters = !showMobileFilters"
+                    class="md:hidden w-full flex items-start justify-between gap-2 text-left cursor-pointer"
+                >
+                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-main mr-1">
+                            <i class="fas fa-sliders-h text-xs text-primary-600 shrink-0"></i>
+                            Filtros
+                        </span>
+                        <span
+                            v-for="(pill, idx) in mobileFilterPills"
+                            :key="idx"
+                            class="px-2 py-0.5 rounded-lg bg-[var(--ui-bg-subtle)] text-main border border-[var(--ui-border)] text-[10px] font-bold"
+                        >
+                            {{ pill }}
+                        </span>
+                    </div>
+                    <i
+                        class="fas fa-chevron-down text-xs text-muted transition-transform duration-300 shrink-0 mt-1"
+                        :class="{ 'rotate-180': showMobileFilters }"
+                    ></i>
+                </button>
+
+                <div
+                    class="grid transition-all duration-300 ease-in-out md:grid-rows-[1fr] md:opacity-100"
+                    :class="showMobileFilters ? 'grid-rows-[1fr] opacity-100 mt-3 md:mt-0' : 'grid-rows-[0fr] opacity-0 mt-0'"
+                >
+                    <div class="overflow-hidden">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 pt-1 md:pt-0">
                     <!-- 1. Año Escolar Selector -->
                     <div class="flex flex-col gap-1">
                         <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Año Escolar</label>
@@ -278,10 +346,87 @@ function changeYear() {
                         </div>
                     </div>
                 </div>
+                    </div>
+                </div>
             </div>
 
-            <!-- Quick Summary Bar (for Admin / Teachers) -->
-            <div v-if="activeYear && loads.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            <!-- Quick Summary Bar: acordeón compacto en móvil, grid completo en escritorio -->
+            <div v-if="activeYear && loads.length > 0" class="md:hidden card-modern rounded-2xl overflow-hidden">
+                <button
+                    type="button"
+                    @click="showMobileStats = !showMobileStats"
+                    class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                    <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-muted mr-0.5">Resumen</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-[var(--ui-bg-subtle)] text-main border border-[var(--ui-border)] text-[10px] font-black">
+                            Total: {{ statsSummary.total }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-[var(--status-success-text)] text-[10px] font-black">
+                            Comp: {{ statsSummary.complete }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-amber-500/10 text-[var(--status-warning-text)] text-[10px] font-black">
+                            Prog: {{ statsSummary.partial }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-rose-500/10 text-[var(--status-danger)] text-[10px] font-black">
+                            Sin inic: {{ statsSummary.empty }}
+                        </span>
+                    </div>
+                    <i
+                        class="fas fa-chevron-down text-xs text-muted transition-transform duration-300 shrink-0"
+                        :class="{ 'rotate-180': showMobileStats }"
+                    ></i>
+                </button>
+                <div
+                    class="grid transition-all duration-300 ease-in-out"
+                    :class="showMobileStats ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                >
+                    <div class="overflow-hidden">
+                        <div class="grid grid-cols-2 gap-2.5 px-3.5 pb-3.5 pt-2 border-t border-[var(--ui-border)]">
+                            <div
+                                @click="statusFilter = ''"
+                                class="card-modern card-kpi p-3 rounded-xl cursor-pointer transition-all"
+                                :class="{ 'ring-2 ring-[#003399] dark:ring-[#7BA8FF]': statusFilter === '' }"
+                            >
+                                <div class="text-[9px] font-bold uppercase text-muted tracking-wider">Total Materias</div>
+                                <div class="text-lg font-extrabold text-main tabular-nums mt-0.5">{{ statsSummary.total }}</div>
+                            </div>
+                            <div
+                                @click="statusFilter = 'complete'"
+                                class="card-modern card-kpi card-kpi-success p-3 rounded-xl cursor-pointer transition-all"
+                                :class="{ 'ring-2 ring-[#28A745]': statusFilter === 'complete' }"
+                            >
+                                <div class="text-[9px] font-bold uppercase text-[var(--status-success-text)] tracking-wider flex items-center gap-1">
+                                    <i class="fas fa-check-circle text-[10px]"></i> Completadas
+                                </div>
+                                <div class="text-lg font-extrabold text-[var(--status-success-text)] tabular-nums mt-0.5">{{ statsSummary.complete }}</div>
+                            </div>
+                            <div
+                                @click="statusFilter = 'partial'"
+                                class="card-modern card-kpi card-kpi-warning p-3 rounded-xl cursor-pointer transition-all"
+                                :class="{ 'ring-2 ring-[#FFC107]': statusFilter === 'partial' }"
+                            >
+                                <div class="text-[9px] font-bold uppercase text-[var(--status-warning-text)] tracking-wider flex items-center gap-1">
+                                    <i class="fas fa-spinner fa-spin text-[10px]"></i> En Progreso
+                                </div>
+                                <div class="text-lg font-extrabold text-[var(--status-warning-text)] tabular-nums mt-0.5">{{ statsSummary.partial }}</div>
+                            </div>
+                            <div
+                                @click="statusFilter = 'empty'"
+                                class="card-modern p-3 rounded-xl border-t-[3px] border-t-[#DC3545] cursor-pointer transition-all"
+                                :class="{ 'ring-2 ring-[#DC3545]': statusFilter === 'empty' }"
+                            >
+                                <div class="text-[9px] font-bold uppercase text-[var(--status-danger)] tracking-wider flex items-center gap-1">
+                                    <i class="fas fa-clock text-[10px]"></i> Sin Iniciar
+                                </div>
+                                <div class="text-lg font-extrabold text-[var(--status-danger)] tabular-nums mt-0.5">{{ statsSummary.empty }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="activeYear && loads.length > 0" class="hidden md:grid md:grid-cols-4 gap-4">
                 <div 
                     @click="statusFilter = ''" 
                     class="card-modern card-kpi p-3.5 sm:p-4 rounded-xl cursor-pointer transition-all"

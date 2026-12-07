@@ -20,7 +20,7 @@ const showModal = ref(false)
 const showCoordinatorModal = ref(false)
 const editingSection = ref(null)
 const selectedLevelForCoordinator = ref(null)
-const activeLevel = ref(props.levels?.[0]?.name || null)
+const activeLevel = ref(null)
 
 const form = useForm({
     school_year_id: schoolYearId.value,
@@ -51,11 +51,6 @@ const levelsData = computed(() => {
         }
     })
 })
-
-// Abre el primer nivel por defecto si no hay ninguno seleccionado
-if (activeLevel.value === null && levelsData.value.length > 0) {
-    activeLevel.value = levelsData.value[0].name
-}
 
 function toggleLevel(levelName) {
     activeLevel.value = activeLevel.value === levelName ? null : levelName

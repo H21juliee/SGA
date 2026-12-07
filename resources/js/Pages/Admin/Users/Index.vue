@@ -28,6 +28,26 @@ const roleFilter = ref(props.filters.role || '')
 const statusFilter = ref(props.filters.status || 'all')
 const sortCol = ref(props.filters.sort || 'name')
 const sortDir = ref(props.filters.direction || 'asc')
+const showFilters = ref(false)
+
+const activeFiltersCount = computed(() => {
+    let count = 0
+    if (statusFilter.value && statusFilter.value !== 'all') count++
+    if (roleFilter.value) count++
+    return count
+})
+
+const activeStatusLabel = computed(() => {
+    if (statusFilter.value === 'active') return 'Activos'
+    if (statusFilter.value === 'inactive') return 'Inactivos'
+    return ''
+})
+
+function resetFilters() {
+    search.value = ''
+    statusFilter.value = 'all'
+    roleFilter.value = ''
+}
 
 let searchTimeout = null
 watch([search, roleFilter, statusFilter], () => {
@@ -457,70 +477,138 @@ function transferSuperAdmin(user) {
         title="Registro de Personal"
         subtitle="Administra accesos y roles del sistema (Docentes, Administrativos)"
     >
-        <div class="space-y-6 max-w-7xl mx-auto pb-10">
-            <!-- Action Row -->
-            <div v-if="$can('users.manage')" class="flex justify-end">
-                <button @click="openCreateModal" class="flex items-center justify-center gap-2 px-5 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl w-full sm:w-auto cursor-pointer">
-                    <i class="fas fa-plus"></i>
-                    <span>Nuevo Registro</span>
-                </button>
-            </div>
-
-            <!-- Toolbar (Search, Role Filter & Status Filter) -->
-            <div class="glass-card rounded-3xl p-5 sm:p-6 shadow-xl border-2 border-transparent animate-fade-in-up" style="animation-delay: 100ms">
-                <div class="flex flex-col lg:flex-row gap-4 justify-between items-stretch lg:items-center">
-                    <div class="relative flex-1">
-                        <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        <div class="space-y-4 max-w-7xl mx-auto pb-10">
+            <!-- Toolbar Compacta Mobile-First (estilo Directorio de Estudiantes) -->
+            <div class="card-modern rounded-2xl p-3 sm:p-4 flex flex-col gap-3 animate-fade-in-up" style="animation-delay: 100ms">
+                <!-- Fila 1 (Única fila fija): Buscador + Botón Filtros + Nuevo -->
+                <div class="flex items-center gap-2 sm:gap-2.5 w-full">
+                    <div class="relative flex-1 min-w-0">
                         <input
                             v-model="search"
                             type="text"
-                            placeholder="Buscar por nombres, apellidos, correo o cédula (Ej: V-18456789)..."
-                            class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl pl-12 pr-4 py-3.5 text-sm font-bold focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
+                            placeholder="Buscar por nombre, correo o cédula..."
+                            class="w-full pl-9 pr-8 py-2.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl text-main text-xs sm:text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all placeholder:text-muted"
                         >
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-xs"></i>
+                        <button
+                            v-if="search"
+                            type="button"
+                            @click="search = ''"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[var(--ui-border)] text-muted hover:text-main flex items-center justify-center text-[10px] transition-colors cursor-pointer"
+                            title="Limpiar búsqueda"
+                        >
+                            <i class="fas fa-times"></i>
+                        </button>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-                        <!-- Filtro por Estado (Todos / Activos / Inactivos) -->
-                        <div class="bg-slate-100 p-1.5 rounded-2xl flex items-center gap-1 border border-slate-200/70">
-                            <button
-                                type="button"
-                                @click="statusFilter = 'all'"
-                                class="px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer"
-                                :class="statusFilter === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                            >
-                                Todos
-                            </button>
-                            <button
-                                type="button"
-                                @click="statusFilter = 'active'"
-                                class="px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
-                                :class="statusFilter === 'active' ? 'bg-emerald-500 text-white shadow-sm' : 'text-slate-500 hover:text-emerald-600'"
-                            >
-                                <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'active' ? 'bg-white' : 'bg-emerald-500'"></span>
-                                Activos
-                            </button>
-                            <button
-                                type="button"
-                                @click="statusFilter = 'inactive'"
-                                class="px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
-                                :class="statusFilter === 'inactive' ? 'bg-slate-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                            >
-                                <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'inactive' ? 'bg-white' : 'bg-slate-400'"></span>
-                                Inactivos
-                            </button>
-                        </div>
+                    <!-- Botón Desplegable de Filtros -->
+                    <button
+                        type="button"
+                        @click="showFilters = !showFilters"
+                        :class="showFilters || activeFiltersCount > 0
+                            ? 'bg-[var(--inst-primary-soft)] text-inst border-[#003399]/30 dark:border-[#7BA8FF]/40'
+                            : 'bg-[var(--ui-bg-subtle)] text-muted border-[var(--ui-border)] hover:text-main'"
+                        class="px-3 sm:px-3.5 py-2.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer active:scale-95"
+                        title="Mostrar / Ocultar filtros"
+                    >
+                        <i class="fas fa-sliders-h text-xs"></i>
+                        <span class="hidden sm:inline">Filtros</span>
+                        <span
+                            v-if="activeFiltersCount > 0"
+                            class="w-4 h-4 rounded-full btn-inst text-[10px] font-bold flex items-center justify-center"
+                        >
+                            {{ activeFiltersCount }}
+                        </span>
+                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-200" :class="showFilters ? 'rotate-180' : ''"></i>
+                    </button>
 
-                        <!-- Filtro por Rol -->
-                        <div class="relative w-full sm:w-56">
-                            <select
-                                v-model="roleFilter"
-                                class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl pl-4 pr-10 py-3.5 text-sm font-bold text-slate-700 focus:border-primary-400 focus:bg-white focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm"
-                            >
-                                <option value="">Todos los Roles</option>
-                                <option v-for="role in roles" :key="role.id" :value="role.name">{{ role.name }}</option>
-                            </select>
-                            <i class="fas fa-filter absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none text-xs"></i>
+                    <!-- Botón Nuevo Registro -->
+                    <button
+                        v-if="$can('users.manage')"
+                        type="button"
+                        @click="openCreateModal"
+                        class="px-3 sm:px-4 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        title="Nuevo Registro"
+                    >
+                        <i class="fas fa-plus text-xs"></i>
+                        <span class="hidden sm:inline">Nuevo</span>
+                    </button>
+                </div>
+
+                <!-- Panel Desplegable de Filtros con Transición Suave -->
+                <div
+                    class="grid transition-[grid-template-rows,opacity] duration-250 ease-out"
+                    :class="showFilters ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'"
+                >
+                    <div class="overflow-hidden">
+                        <div class="p-3.5 bg-[var(--ui-bg-subtle)] rounded-xl border border-[var(--ui-border)] space-y-3 mt-0.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <!-- Estatus del Personal -->
+                                <div>
+                                    <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                                        Estatus del Personal
+                                    </label>
+                                    <select
+                                        v-model="statusFilter"
+                                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs font-semibold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none cursor-pointer"
+                                    >
+                                        <option value="all">Todos los estatus</option>
+                                        <option value="active">Activos</option>
+                                        <option value="inactive">Inactivos</option>
+                                    </select>
+                                </div>
+
+                                <!-- Rol -->
+                                <div>
+                                    <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">
+                                        Rol
+                                    </label>
+                                    <select
+                                        v-model="roleFilter"
+                                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3 py-2 text-xs font-semibold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] outline-none cursor-pointer"
+                                    >
+                                        <option value="">Todos los Roles</option>
+                                        <option v-for="role in roles" :key="role.id" :value="role.name">{{ role.name }}</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div v-if="activeFiltersCount > 0 || search" class="flex justify-end pt-1">
+                                <button
+                                    type="button"
+                                    @click="resetFilters"
+                                    class="px-3.5 py-1.5 bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] hover:text-inst text-muted text-[11px] font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <i class="fas fa-undo-alt text-[10px]"></i>
+                                    Limpiar Filtros
+                                </button>
+                            </div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Fila Inferior Compacta: Conteo + Etiquetas de filtros activos -->
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-muted pt-2 border-t border-[var(--ui-border-subtle)]">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="uppercase tracking-wider">Mostrando {{ users.data.length }} de {{ users.total }}</span>
+                        <button
+                            v-if="!showFilters && activeStatusLabel"
+                            type="button"
+                            @click="statusFilter = 'all'"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--inst-primary-soft)] text-inst text-[10px] font-bold cursor-pointer hover:opacity-80"
+                        >
+                            <span>{{ activeStatusLabel }}</span>
+                            <i class="fas fa-times text-[9px]"></i>
+                        </button>
+                        <button
+                            v-if="!showFilters && roleFilter"
+                            type="button"
+                            @click="roleFilter = ''"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--inst-primary-soft)] text-inst text-[10px] font-bold cursor-pointer hover:opacity-80"
+                        >
+                            <span>{{ roleFilter }}</span>
+                            <i class="fas fa-times text-[9px]"></i>
+                        </button>
                     </div>
                 </div>
             </div>

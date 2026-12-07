@@ -183,13 +183,6 @@
                     <!-- Izquierda: Indicador institucional + Título de vista -->
                     <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         <div class="w-1 sm:w-1.5 h-7 sm:h-8 rounded-full bg-[#003399] dark:bg-[#3B76F6] shrink-0"></div>
-                        <template v-if="$page.props.school?.logo_path">
-                            <img
-                                :src="'/storage/' + $page.props.school.logo_path"
-                                alt="Logo"
-                                class="w-7 h-7 object-contain md:hidden rounded-[0.35rem] shrink-0"
-                            />
-                        </template>
                         <div class="min-w-0">
                             <h1 class="text-sm sm:text-base font-bold text-main leading-tight truncate">
                                 {{ title || 'LEMBRA' }}
@@ -242,12 +235,17 @@
                             </svg>
                         </button>
 
-                        <!-- Usuario Logueado -->
+                        <!-- Usuario Logueado (en móvil muestra logotipo del sistema; en escritorio inicial del usuario) -->
                         <div
                             :title="`${user?.name ?? ''} (${roles[0] ?? 'Usuario'})`"
                             class="flex items-center gap-2 p-0.5 sm:pl-2 sm:pr-3 sm:py-1 rounded-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)]"
                         >
-                            <div class="w-7 h-7 rounded-full btn-inst text-xs font-bold flex items-center justify-center shrink-0">
+                            <img
+                                :src="$page.props.school?.logo_path ? '/storage/' + $page.props.school.logo_path : '/pwa-192x192.png?v=lembra1'"
+                                alt="LEMBRA"
+                                class="w-7 h-7 rounded-full object-cover md:hidden shrink-0"
+                            />
+                            <div class="hidden md:flex w-7 h-7 rounded-full btn-inst text-xs font-bold items-center justify-center shrink-0">
                                 {{ user?.name?.charAt(0)?.toUpperCase() ?? '?' }}
                             </div>
                             <div class="leading-tight hidden sm:block max-w-[140px]">
@@ -283,9 +281,9 @@
             </main>
         </div>
 
-        <!-- BOTÓN FLOTANTE DE ACCIÓN RÁPIDA (Solo móvil) -->
+        <!-- BOTÓN FLOTANTE DE ACCIÓN RÁPIDA (Solo móvil — oculto temporalmente) -->
         <Link
-            v-if="mobileQuickAction"
+            v-if="false && mobileQuickAction"
             :href="mobileQuickAction.href"
             :title="mobileQuickAction.title"
             class="md:hidden fixed bottom-20 right-4 w-12 h-12 btn-inst rounded-full flex items-center justify-center z-40 active:scale-95 transition-transform"
@@ -686,10 +684,11 @@ const navigationSections = computed(() => {
                 {
                     name: 'Importación',
                     icon: 'import',
-                    show: can('students.import') || can('subjects.import') || can('teachers.import'),
+                    show: can('students.import') || can('teachers.import'),
                     children: [
                         { name: 'Estudiantes', href: '/import/students', show: can('students.import') },
-                        { name: 'Materias', href: '/import/subjects', show: can('subjects.import') },
+                        // Oculto temporalmente: se validará desde el pensum de estudio
+                        { name: 'Materias', href: '/import/subjects', show: false },
                         { name: 'Docentes', href: '/import/teachers', show: can('teachers.import') },
                     ],
                 },

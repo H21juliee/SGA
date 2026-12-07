@@ -38,12 +38,6 @@ const groupedSectionsByGrade = computed(() => {
     return groups
 })
 
-watch(groupedSectionsByGrade, (groups) => {
-    if (groups.length > 0 && !groups.some(g => openGrades.value.includes(g.id))) {
-        openGrades.value = [groups[0].id]
-    }
-}, { immediate: true })
-
 function toggleGrade(id) {
     const idx = openGrades.value.indexOf(id)
     if (idx > -1) {

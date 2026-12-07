@@ -18,6 +18,45 @@ const selectedGradeLevelId = ref(props.coordinationData?.filters?.grade_level_id
 const selectedSectionId = ref(props.coordinationData?.filters?.section_id || '')
 const loadStatusFilter = ref('all')
 
+// Acordeones colapsados por defecto en móvil
+const showMobileFilters = ref(false)
+const showMobileStats = ref(false)
+
+const mobileFilterPills = computed(() => {
+    const pills = []
+
+    const year = (props.schoolYears || []).find((y) => String(y.id) === String(selectedYearId.value))
+    if (year) {
+        pills.push(year.name)
+    }
+
+    if (mode.value === 'daily' && selectedDate.value) {
+        const p = selectedDate.value.split('-')
+        pills.push(p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : selectedDate.value)
+    } else if (mode.value === 'lapse' && selectedLapseId.value) {
+        const lapse = (props.coordinationData?.lapses || []).find((l) => String(l.id) === String(selectedLapseId.value))
+        if (lapse) pills.push(lapse.name)
+    }
+
+    if (selectedGradeLevelId.value) {
+        const grade = (props.coordinationData?.gradeLevels || []).find((g) => String(g.id) === String(selectedGradeLevelId.value))
+        if (grade) pills.push(grade.name)
+    } else {
+        pills.push('Todos los Niveles')
+    }
+
+    if (selectedGradeLevelId.value) {
+        if (selectedSectionId.value) {
+            const sec = (availableSections.value || []).find((s) => String(s.id) === String(selectedSectionId.value))
+            if (sec) pills.push(`Secc. ${sec.name}`)
+        } else {
+            pills.push('Todas las Secciones')
+        }
+    }
+
+    return pills
+})
+
 // Estado para acordeones lazy-load en modo Lapso
 const openSubjects = ref({})
 const loadingSubjects = ref({})
@@ -205,72 +244,105 @@ function unlockDailySession(item) {
             </div>
         </div>
 
-        <!-- Filtros simples -->
-        <div class="card-modern rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div class="space-y-1">
-                <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Año Escolar</label>
-                <select
-                    v-model="selectedYearId"
-                    @change="applyFilters(true)"
-                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
-                >
-                    <option v-for="year in schoolYears" :key="year.id" :value="year.id">
-                        {{ year.name }} {{ year.is_active ? '— (Actual)' : '' }}
-                    </option>
-                </select>
-            </div>
+        <!-- Filtros simples: acordeón en móvil, siempre visible en escritorio -->
+        <div class="card-modern rounded-2xl p-3.5 sm:p-4">
+            <button
+                type="button"
+                @click="showMobileFilters = !showMobileFilters"
+                class="md:hidden w-full flex items-start justify-between gap-2 text-left cursor-pointer"
+            >
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-700 mr-1">
+                        <i class="fas fa-sliders-h text-xs text-primary-600 shrink-0"></i>
+                        Filtros
+                    </span>
+                    <span
+                        v-for="(pill, idx) in mobileFilterPills"
+                        :key="idx"
+                        class="px-2 py-0.5 rounded-lg bg-primary-50 text-primary-700 border border-primary-200 text-[10px] font-black"
+                    >
+                        {{ pill }}
+                    </span>
+                </div>
+                <i
+                    class="fas fa-chevron-down text-xs text-slate-400 transition-transform duration-300 shrink-0 mt-1"
+                    :class="{ 'rotate-180': showMobileFilters }"
+                ></i>
+            </button>
 
-            <div v-if="mode === 'daily'" class="space-y-1">
-                <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Fecha de Carga</label>
-                <input
-                    v-model="selectedDate"
-                    @change="applyFilters(false)"
-                    type="date"
-                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
-                />
-            </div>
+            <div
+                class="grid transition-all duration-300 ease-in-out md:grid-rows-[1fr] md:opacity-100"
+                :class="showMobileFilters ? 'grid-rows-[1fr] opacity-100 mt-3 md:mt-0' : 'grid-rows-[0fr] opacity-0 mt-0'"
+            >
+                <div class="overflow-hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 md:pt-0">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Año Escolar</label>
+                            <select
+                                v-model="selectedYearId"
+                                @change="applyFilters(true)"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                            >
+                                <option v-for="year in schoolYears" :key="year.id" :value="year.id">
+                                    {{ year.name }} {{ year.is_active ? '— (Actual)' : '' }}
+                                </option>
+                            </select>
+                        </div>
 
-            <div v-else class="space-y-1">
-                <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Lapso Académico</label>
-                <select
-                    v-model="selectedLapseId"
-                    @change="applyFilters(false)"
-                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
-                >
-                    <option v-for="l in coordinationData.lapses" :key="l.id" :value="String(l.id)">
-                        {{ l.name }} {{ l.status === 'open' ? '— (Abierto)' : '' }}
-                    </option>
-                </select>
-            </div>
+                        <div v-if="mode === 'daily'" class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Fecha de Carga</label>
+                            <input
+                                v-model="selectedDate"
+                                @change="applyFilters(false)"
+                                type="date"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                            />
+                        </div>
 
-            <div class="space-y-1">
-                <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Año / Nivel</label>
-                <select
-                    v-model="selectedGradeLevelId"
-                    @change="applyFilters(true)"
-                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
-                >
-                    <option value="">Todos los Niveles</option>
-                    <option v-for="g in coordinationData.gradeLevels" :key="g.id" :value="String(g.id)">
-                        {{ g.name }}
-                    </option>
-                </select>
-            </div>
+                        <div v-else class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Lapso Académico</label>
+                            <select
+                                v-model="selectedLapseId"
+                                @change="applyFilters(false)"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                            >
+                                <option v-for="l in coordinationData.lapses" :key="l.id" :value="String(l.id)">
+                                    {{ l.name }} {{ l.status === 'open' ? '— (Abierto)' : '' }}
+                                </option>
+                            </select>
+                        </div>
 
-            <div class="space-y-1">
-                <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Sección</label>
-                <select
-                    v-model="selectedSectionId"
-                    @change="applyFilters(false)"
-                    :disabled="!selectedGradeLevelId"
-                    class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    <option v-if="!selectedGradeLevelId" value="">Seleccione un año primero</option>
-                    <option v-else value="">Todas las Secciones</option>
-                    <option v-for="sec in availableSections" :key="sec.id" :value="String(sec.id)">
-                        Sección {{ sec.name }}
-                    </option>
-                </select>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Año / Nivel</label>
+                            <select
+                                v-model="selectedGradeLevelId"
+                                @change="applyFilters(true)"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                            >
+                                <option value="">Todos los Niveles</option>
+                                <option v-for="g in coordinationData.gradeLevels" :key="g.id" :value="String(g.id)">
+                                    {{ g.name }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider ml-1">Sección</label>
+                            <select
+                                v-model="selectedSectionId"
+                                @change="applyFilters(false)"
+                                :disabled="!selectedGradeLevelId"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <option v-if="!selectedGradeLevelId" value="">Seleccione un año primero</option>
+                                <option v-else value="">Todas las Secciones</option>
+                                <option v-for="sec in availableSections" :key="sec.id" :value="String(sec.id)">
+                                    Sección {{ sec.name }}
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -278,7 +350,71 @@ function unlockDailySession(item) {
         <!-- MODO 1: POR FECHA (DIARIO)                                       -->
         <!-- ================================================================ -->
         <template v-if="mode === 'daily'">
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <!-- KPIs diarios: acordeón compacto en móvil, grid completo en escritorio -->
+            <div class="md:hidden glass-card rounded-2xl border border-slate-200/80 overflow-hidden">
+                <button
+                    type="button"
+                    @click="showMobileStats = !showMobileStats"
+                    class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                    <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-500 mr-0.5">Resumen</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-black">
+                            Carg: {{ coordinationData.kpis?.loaded_count ?? 0 }}/{{ coordinationData.kpis?.total_loads ?? 0 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700 text-[10px] font-black">
+                            Pend: {{ coordinationData.kpis?.pending_count ?? 0 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 text-[10px] font-black">
+                            Aus: {{ coordinationData.kpis?.absent_count ?? 0 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-amber-50/70 text-amber-600 text-[10px] font-black">
+                            Tard: {{ coordinationData.kpis?.late_count ?? 0 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 text-[10px] font-black">
+                            Just: {{ coordinationData.kpis?.excused_count ?? 0 }}
+                        </span>
+                    </div>
+                    <i
+                        class="fas fa-chevron-down text-xs text-slate-400 transition-transform duration-300 shrink-0"
+                        :class="{ 'rotate-180': showMobileStats }"
+                    ></i>
+                </button>
+                <div
+                    class="grid transition-all duration-300 ease-in-out"
+                    :class="showMobileStats ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                >
+                    <div class="overflow-hidden">
+                        <div class="grid grid-cols-2 gap-2.5 px-3.5 pb-3.5 pt-2 border-t border-slate-100">
+                            <div class="rounded-xl bg-slate-50/80 p-2.5 border border-slate-200/70">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-emerald-600">Cargadas</p>
+                                <p class="text-lg font-black text-slate-800 mt-0.5">
+                                    {{ coordinationData.kpis?.loaded_count ?? 0 }}
+                                    <span class="text-xs font-bold text-slate-400">/ {{ coordinationData.kpis?.total_loads ?? 0 }}</span>
+                                </p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50/80 p-2.5 border border-slate-200/70">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-amber-600">Pendientes</p>
+                                <p class="text-lg font-black text-slate-800 mt-0.5">{{ coordinationData.kpis?.pending_count ?? 0 }}</p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50/80 p-2.5 border border-slate-200/70">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-rose-600">Ausentes</p>
+                                <p class="text-lg font-black text-slate-800 mt-0.5">{{ coordinationData.kpis?.absent_count ?? 0 }}</p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50/80 p-2.5 border border-slate-200/70">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-amber-500">Tardanzas</p>
+                                <p class="text-lg font-black text-slate-800 mt-0.5">{{ coordinationData.kpis?.late_count ?? 0 }}</p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50/80 p-2.5 border border-slate-200/70 col-span-2">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-sky-600">Justificados</p>
+                                <p class="text-lg font-black text-slate-800 mt-0.5">{{ coordinationData.kpis?.excused_count ?? 0 }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hidden md:grid md:grid-cols-5 gap-3">
                 <div class="glass-card rounded-2xl p-3 border border-slate-200/80">
                     <p class="text-[10px] font-black uppercase tracking-wider text-emerald-600">Cargadas</p>
                     <p class="text-xl font-black text-slate-800 mt-0.5">

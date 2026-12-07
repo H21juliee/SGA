@@ -24,6 +24,40 @@ const gradeLevelFilter = ref(props.selectedGradeLevelId ?? 'all')
 const sectionFilter = ref(props.selectedSectionId ?? 'all')
 const subjectSearch = ref('')
 
+// Acordeones colapsados por defecto en móvil
+const showMobileFilters = ref(false)
+const showMobileStats = ref(false)
+
+const mobileFilterPills = computed(() => {
+    const pills = []
+
+    const year = (props.schoolYears || []).find((y) => String(y.id) === String(yearFilter.value))
+    if (year) pills.push(year.name)
+
+    if (lapseFilter.value === 'all') {
+        pills.push('Todos los lapsos')
+    } else {
+        const lapse = (props.lapses || []).find((l) => String(l.id) === String(lapseFilter.value))
+        if (lapse) pills.push(lapse.name)
+    }
+
+    if (gradeLevelFilter.value === 'all') {
+        pills.push('Todos los grados')
+    } else {
+        const lvl = (props.gradeLevels || []).find((g) => String(g.id) === String(gradeLevelFilter.value))
+        if (lvl) pills.push(lvl.name)
+    }
+
+    if (sectionFilter.value === 'all') {
+        pills.push('Todas las secciones')
+    } else {
+        const sec = (props.sections || []).find((s) => String(s.id) === String(sectionFilter.value))
+        if (sec) pills.push(`${sec.grade_level?.name ? sec.grade_level.name + ' ' : ''}${sec.name}`)
+    }
+
+    return pills
+})
+
 function applyFilters() {
     router.get('/analytics', {
         school_year_id: yearFilter.value,
@@ -171,8 +205,38 @@ const exportPdfUrl = computed(() => {
                     </div>
                 </div>
 
-                <!-- Filter Bar -->
-                <div class="mt-5 pt-5 border-t border-[var(--ui-border-subtle)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <!-- Filter Bar: acordeón en móvil, siempre visible en escritorio -->
+                <div class="mt-4 pt-4 md:mt-5 md:pt-5 border-t border-[var(--ui-border-subtle)]">
+                    <button
+                        type="button"
+                        @click="showMobileFilters = !showMobileFilters"
+                        class="md:hidden w-full flex items-start justify-between gap-2 text-left cursor-pointer"
+                    >
+                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-main mr-1">
+                                <i class="fas fa-sliders-h text-xs text-primary-600 shrink-0"></i>
+                                Filtros
+                            </span>
+                            <span
+                                v-for="(pill, idx) in mobileFilterPills"
+                                :key="idx"
+                                class="px-2 py-0.5 rounded-lg bg-[var(--ui-bg-subtle)] text-main border border-[var(--ui-border)] text-[10px] font-bold"
+                            >
+                                {{ pill }}
+                            </span>
+                        </div>
+                        <i
+                            class="fas fa-chevron-down text-xs text-muted transition-transform duration-300 shrink-0 mt-1"
+                            :class="{ 'rotate-180': showMobileFilters }"
+                        ></i>
+                    </button>
+
+                    <div
+                        class="grid transition-all duration-300 ease-in-out md:grid-rows-[1fr] md:opacity-100"
+                        :class="showMobileFilters ? 'grid-rows-[1fr] opacity-100 mt-3 md:mt-0' : 'grid-rows-[0fr] opacity-0 mt-0'"
+                    >
+                        <div class="overflow-hidden">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1 md:pt-0">
                     <!-- School Year -->
                     <div>
                         <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Año Escolar</label>
@@ -231,11 +295,79 @@ const exportPdfUrl = computed(() => {
                             </option>
                         </select>
                     </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- KPI Cards Row -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- KPI Cards Row: acordeón compacto en móvil, grid completo en escritorio -->
+            <div class="md:hidden card-modern rounded-2xl overflow-hidden">
+                <button
+                    type="button"
+                    @click="showMobileStats = !showMobileStats"
+                    class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                    <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-muted mr-0.5">Resumen</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-[var(--status-success-text)] text-[10px] font-black">
+                            Aprob: {{ metrics.kpis?.pass_rate ?? 0 }}%
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-[var(--ui-bg-subtle)] text-main border border-[var(--ui-border)] text-[10px] font-black">
+                            Prom: {{ metrics.kpis?.overall_average ?? 0 }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-rose-500/10 text-[var(--status-danger)] text-[10px] font-black truncate max-w-[130px]">
+                            Alerta: {{ metrics.kpis?.critical_subject?.name || 'Ninguna' }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-lg bg-amber-500/10 text-[var(--status-warning-text)] text-[10px] font-black">
+                            Eval: {{ metrics.kpis?.total_grades ?? 0 }}
+                        </span>
+                    </div>
+                    <i
+                        class="fas fa-chevron-down text-xs text-muted transition-transform duration-300 shrink-0"
+                        :class="{ 'rotate-180': showMobileStats }"
+                    ></i>
+                </button>
+                <div
+                    class="grid transition-all duration-300 ease-in-out"
+                    :class="showMobileStats ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                >
+                    <div class="overflow-hidden">
+                        <div class="grid grid-cols-2 gap-2.5 px-3.5 pb-3.5 pt-2 border-t border-[var(--ui-border)]">
+                            <div class="card-modern card-kpi card-kpi-success rounded-xl p-3">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-muted block">Tasa Aprobación</span>
+                                <div class="mt-1 flex items-baseline gap-1.5 flex-wrap">
+                                    <span class="text-lg font-extrabold text-main tabular-nums">{{ metrics.kpis?.pass_rate }}%</span>
+                                    <span class="text-[10px] font-semibold text-[var(--status-success-text)]">({{ metrics.kpis?.passed_count }})</span>
+                                </div>
+                            </div>
+                            <div class="card-modern card-kpi rounded-xl p-3">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-muted block">Promedio General</span>
+                                <div class="mt-1 flex items-baseline gap-1">
+                                    <span class="text-lg font-extrabold text-main tabular-nums">{{ metrics.kpis?.overall_average }}</span>
+                                    <span class="text-[10px] text-muted font-bold">/ 20</span>
+                                </div>
+                            </div>
+                            <div class="card-modern rounded-xl p-3 border-t-[3px] border-t-[#DC3545]">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-muted block">Mayor Alerta</span>
+                                <div class="mt-1 text-xs font-extrabold text-main line-clamp-1">{{ metrics.kpis?.critical_subject?.name || 'Ninguna' }}</div>
+                                <div class="text-[10px] font-bold text-[var(--status-danger)] tabular-nums mt-0.5">
+                                    {{ metrics.kpis?.critical_subject?.fail_rate || 0 }}% aplaz. · {{ metrics.kpis?.critical_subject?.average || 0 }}
+                                </div>
+                            </div>
+                            <div class="card-modern card-kpi card-kpi-warning rounded-xl p-3">
+                                <span class="text-[9px] font-bold uppercase tracking-wider text-muted block">Evaluaciones</span>
+                                <div class="mt-1 flex items-baseline gap-1">
+                                    <span class="text-lg font-extrabold text-main tabular-nums">{{ metrics.kpis?.total_grades }}</span>
+                                    <span class="text-[10px] text-muted font-semibold">({{ metrics.kpis?.total_students }} alum.)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <!-- Tasa de Aprobación -->
                 <div class="card-modern card-kpi card-kpi-success rounded-xl p-4">
                     <div class="flex items-center justify-between">
