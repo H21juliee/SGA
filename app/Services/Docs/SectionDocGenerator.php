@@ -95,7 +95,7 @@ class SectionDocGenerator
         $meta = $this->labels->sectionMeta($sectionKey);
         $allPermissionLabels = [];
         $allViews = [];
-        $relatedPolicies = $this->matchPoliciesForSection($sectionKey, $policies);
+        $relatedPolicies = $this->matchPolicies($sectionKey, $policies);
 
         foreach ($analyzedRoutes as $item) {
             foreach ($item['route']['permissions'] as $perm) {
@@ -116,6 +116,7 @@ class SectionDocGenerator
             '',
             "- **Ubicación en el menú:** {$meta['menuPath']}",
             "- **Propósito:** {$meta['purpose']}",
+            "- **Flujo en la interfaz:** {$meta['uiFlow']}",
             '- **Total de rutas:** ' . count($analyzedRoutes),
             '- **Permisos en el sistema:** ' . ($allPermissionLabels !== [] ? implode(', ', array_map(fn (string $p): string => "**{$p}**", $allPermissionLabels)) : 'Acceso autenticado o público según la ruta'),
             '- **Vistas Vue/Inertia asociadas:** ' . ($allViews !== [] ? implode(', ', array_map(fn (string $v): string => "`resources/js/Pages/{$v}.vue`", $allViews)) : 'Sin vistas Inertia directas (respuestas JSON / redirecciones)'),
@@ -126,8 +127,30 @@ class SectionDocGenerator
             $lines[] = '- **Policies relacionadas:** ' . implode(', ', $policyLabels);
         }
 
+        $uiDetails = $this->labels->uiSectionDetails($sectionKey);
+        if ($uiDetails['uiActions'] !== []) {
+            $lines[] = '';
+            $lines[] = '## Qué hace cada acción en la interfaz';
+            $lines[] = '';
+            foreach ($uiDetails['uiActions'] as $action) {
+                $lines[] = "### {$action['title']}";
+                $lines[] = '';
+                $lines[] = "- **Cuándo se usa:** {$action['when']}";
+                $lines[] = '- **Pasos del usuario:**';
+                foreach ($action['steps'] as $step) {
+                    $lines[] = "  - {$step}";
+                }
+                $lines[] = "- **Resultado en pantalla:** {$action['result']}";
+                $lines[] = '';
+            }
+        }
+
         $lines[] = '';
-        $lines[] = '## 2. Mapa de endpoints y permisos';
+        $lines = array_merge(
+            $lines,
+            $this->renderProcessDiagram($meta, $analyzedRoutes, $allPermissionLabels, $relatedPolicies)
+        );
+        $lines[] = '## 3. Mapa de endpoints y permisos';
         $lines[] = '';
         $lines[] = '| Flujo / Acción | Método | URI | Permiso en el sistema | Controlador (líneas) |';
         $lines[] = '| --- | --- | --- | --- | --- |';
@@ -150,7 +173,7 @@ class SectionDocGenerator
         }
 
         $lines[] = '';
-        $lines[] = '## 3. Validaciones por acción (a nivel de código)';
+        $lines[] = '## 4. Validaciones por acción (a nivel de código)';
         $lines[] = '';
 
         $hasAnyValidation = false;
@@ -212,7 +235,7 @@ class SectionDocGenerator
         }
 
         if ($relatedPolicies !== []) {
-            $lines[] = '## 4. Reglas de Policy detectadas';
+            $lines[] = '## 5. Reglas de Policy detectadas';
             $lines[] = '';
             foreach ($relatedPolicies as $policyName => $policyData) {
                 $lines[] = "### `{$policyName}` (`{$policyData['file']}`)";
@@ -224,7 +247,7 @@ class SectionDocGenerator
             }
         }
 
-        $guideNumber = $relatedPolicies !== [] ? '5' : '4';
+        $guideNumber = $relatedPolicies !== [] ? '6' : '5';
         $lines = array_merge(
             $lines,
             $this->renderPresentationGuide($guideNumber, $meta, $analyzedRoutes, $allPermissionLabels, $relatedPolicies)
@@ -383,8 +406,233 @@ class SectionDocGenerator
             "- **Qué hace y dónde está:** En el menú se ubica en **{$meta['menuPath']}**. {$meta['purpose']}",
             "- **Cómo opera y quién puede usarla:** {$permissionSummary} Sus flujos principales cubren: " . implode(', ', $actions) . '.',
             "- **Cómo protege los datos:** {$validationSummary}",
-            '- **Respaldo en código:** Si durante una explicación necesitas demostrar una regla puntual, cada fila de la sección 3 indica el archivo y la línea exacta (`Archivo.php:Lxx`) donde se ejecuta.',
+            '- **Respaldo en código:** Si durante una explicación necesitas demostrar una regla puntual, cada fila de la sección 4 indica el archivo y la línea exacta (`Archivo.php:Lxx`) donde se ejecuta.',
             '',
+        ];
+    }
+
+    /**
+     * Construye el código fuente Mermaid del diagrama de proceso de una sección.
+     *
+     * @param  array{title: string, menuPath: string, purpose: string}  $meta
+     * @param  array<int, array<string, mixed>>  $analyzedRoutes
+     * @param  array<int, string>  $permissionLabels
+     * @param  array<string, array<string, mixed>>  $relatedPolicies
+     */
+    public function buildMermaidCode(
+        array $meta,
+        array $analyzedRoutes,
+        array $permissionLabels,
+        array $relatedPolicies,
+    ): string {
+        $startLabel = $this->sanitizeMermaidLabel("Usuario accede a {$meta['title']}");
+        $isPublicAuth = $permissionLabels === [] && str_contains(strtolower($meta['menuPath']), 'acceso al sistema');
+
+        $lines = [
+            'flowchart TD',
+        ];
+
+        $entryNode = 'Hub["Modulo: ' . $this->sanitizeMermaidLabel($meta['title']) . '"]';
+
+        if ($isPublicAuth) {
+            $lines[] = "    Start([\"{$startLabel}\"]) --> {$entryNode}";
+        } else {
+            $permLabel = $permissionLabels !== []
+                ? $this->sanitizeMermaidLabel('Verifica sesion y permisos del modulo')
+                : 'Verifica sesion activa';
+
+            $lines[] = "    Start([\"{$startLabel}\"]) --> Auth{\"{$permLabel}\"}";
+            $lines[] = '    Auth -->|No autorizado| Denied["403 / Redireccion a Login"]';
+
+            if ($relatedPolicies !== []) {
+                $policyList = implode(', ', array_keys($relatedPolicies));
+                $lines[] = '    Auth -->|Autorizado| Policy{"Verifica ' . $this->sanitizeMermaidLabel($policyList) . '"}';
+                $lines[] = '    Policy -->|No cumple| Denied';
+                $lines[] = "    Policy -->|Cumple| {$entryNode}";
+            } else {
+                $lines[] = "    Auth -->|Autorizado| {$entryNode}";
+            }
+        }
+
+        $seenActions = [];
+
+        foreach ($analyzedRoutes as $idx => $item) {
+            $route = $item['route'];
+            $ctrl = $item['controller'];
+            $formRequest = $item['formRequest'];
+            $actionLabel = $this->sanitizeMermaidLabel($this->labels->actionLabel($route['method'], $route['name']));
+
+            // Evita nodos duplicados cuando dos URIs apuntan al mismo controlador/acción (ej. / y /dashboard)
+            $dedupeKey = ($route['controller'] ?? '') . '@' . ($route['method'] ?? '') . '|' . $actionLabel;
+            if (isset($seenActions[$dedupeKey])) {
+                continue;
+            }
+            $seenActions[$dedupeKey] = true;
+
+            $nodeId = 'A' . $idx;
+            $rulesCount = $formRequest !== null ? count($formRequest['rules']) : 0;
+            foreach ($ctrl['inlineValidations'] ?? [] as $inline) {
+                $rulesCount += count($inline['rules']);
+            }
+
+            $hasBusiness = !empty($ctrl['businessChecks'])
+                || !empty($ctrl['serviceChecks'])
+                || !empty($formRequest['businessChecks']);
+
+            $outcomeLabel = $this->resolveDiagramOutcomeLabel($route['methods'], $route['method'], $route['uri']);
+
+            $lines[] = "    Hub --> {$nodeId}[\"{$actionLabel}\"]";
+
+            if ($rulesCount > 0) {
+                $valId = 'V' . $idx;
+                $errId = 'E' . $idx;
+                $ruleWord = $rulesCount === 1 ? 'regla' : 'reglas';
+                $lines[] = "    {$nodeId} --> {$valId}{\"Valida {$rulesCount} {$ruleWord} de entrada\"}";
+                $lines[] = "    {$valId} -->|Error| {$errId}[\"422 Devuelve errores de validacion\"]";
+
+                if ($hasBusiness) {
+                    $bizId = 'B' . $idx;
+                    $bizErrId = 'BE' . $idx;
+                    $okId = 'O' . $idx;
+                    $lines[] = "    {$valId} -->|Valido| {$bizId}{\"Valida reglas de negocio\"}";
+                    $lines[] = "    {$bizId} -->|Rechazado| {$bizErrId}[\"Detiene proceso con mensaje\"]";
+                    $lines[] = "    {$bizId} -->|Aprobado| {$okId}[\"{$outcomeLabel}\"]";
+                } else {
+                    $okId = 'O' . $idx;
+                    $lines[] = "    {$valId} -->|Valido| {$okId}[\"{$outcomeLabel}\"]";
+                }
+            } elseif ($hasBusiness) {
+                $bizId = 'B' . $idx;
+                $bizErrId = 'BE' . $idx;
+                $okId = 'O' . $idx;
+                $lines[] = "    {$nodeId} --> {$bizId}{\"Valida guarda de negocio\"}";
+                $lines[] = "    {$bizId} -->|Rechazado| {$bizErrId}[\"403 / Error de negocio\"]";
+                $lines[] = "    {$bizId} -->|Aprobado| {$okId}[\"{$outcomeLabel}\"]";
+            } else {
+                $okId = 'O' . $idx;
+                $lines[] = "    {$nodeId} --> {$okId}[\"{$outcomeLabel}\"]";
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Determina la etiqueta de resultado final del flujo según el método HTTP y tipo de acción.
+     *
+     * @param  array<int, string>  $httpMethods
+     */
+    private function resolveDiagramOutcomeLabel(array $httpMethods, string $controllerMethod, string $uri): string
+    {
+        if (str_contains($uri, 'pdf') || str_contains($controllerMethod, 'print') || str_contains($controllerMethod, 'download')) {
+            return 'Genera y descarga documento PDF';
+        }
+
+        if (str_contains($controllerMethod, 'Preview') || str_contains($controllerMethod, 'preview')) {
+            return 'Calcula previsualizacion y responde JSON';
+        }
+
+        if (str_contains($controllerMethod, 'import')) {
+            return 'Procesa archivo e importa registros';
+        }
+
+        if (in_array('DELETE', $httpMethods, true)) {
+            return 'Elimina o retira registro en BD';
+        }
+
+        if (in_array('GET', $httpMethods, true) && count($httpMethods) === 1) {
+            return 'Consulta datos y renderiza vista o JSON';
+        }
+
+        if ($uri === '/login') {
+            return 'Autentica usuario e inicia sesion';
+        }
+
+        if ($uri === '/logout') {
+            return 'Cierra sesion y redirige';
+        }
+
+        return 'Persiste cambios en BD y responde';
+    }
+
+    /**
+     * Genera un diagrama de flujo Mermaid del proceso completo de la sección.
+     *
+     * @param  array{title: string, menuPath: string, purpose: string}  $meta
+     * @param  array<int, array<string, mixed>>  $analyzedRoutes
+     * @param  array<int, string>  $permissionLabels
+     * @param  array<string, array<string, mixed>>  $relatedPolicies
+     * @return array<int, string>
+     */
+    private function renderProcessDiagram(
+        array $meta,
+        array $analyzedRoutes,
+        array $permissionLabels,
+        array $relatedPolicies,
+    ): array {
+        return [
+            '## 2. Diagrama del proceso',
+            '',
+            '```mermaid',
+            $this->buildMermaidCode($meta, $analyzedRoutes, $permissionLabels, $relatedPolicies),
+            '```',
+            '',
+        ];
+    }
+
+    private function sanitizeMermaidLabel(string $text): string
+    {
+        $clean = str_replace(['"', '<', '>', "\r", "\n"], ["'", '', '', ' ', ' '], $text);
+
+        return trim(preg_replace('/\s+/', ' ', $clean) ?? $clean);
+    }
+
+    /**
+     * Definición de grupos y orden del menú principal del sistema.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function menuGroupsDefinition(): array
+    {
+        return [
+            'Principal' => [
+                'dashboard',
+                'admin-students',
+                'admin-guardians',
+                'admin-students-create',
+                'admin-enrollments',
+                'attendance',
+                'grades',
+                'revisions',
+                'admin-council-adjustments',
+            ],
+            'Académico' => [
+                'admin-school-years',
+                'admin-sections',
+                'admin-pensum',
+                'admin-subjects',
+                'admin-academic-loads',
+                'admin-creation-groups',
+                'reports',
+                'analytics',
+            ],
+            'Sistema' => [
+                'import',
+                'admin-users',
+                'admin-roles',
+                'admin-audit',
+                'admin-settings',
+                'admin-communities',
+            ],
+            'Acceso y Módulos de Soporte' => [
+                'login',
+                'auth',
+                'password',
+                'admin-subject-debts',
+                'admin-grade-levels',
+                'admin-lapses',
+                'admin-geo',
+            ],
         ];
     }
 
@@ -393,14 +641,65 @@ class SectionDocGenerator
      */
     private function renderIndexMarkdown(array $summary): string
     {
+        $appName = (string) config('app.name', 'LEMBRA');
+        $byKey = [];
+        foreach ($summary as $item) {
+            $byKey[$item['section']] = $item;
+        }
+
+        $menuGroups = $this->menuGroupsDefinition();
+
         $lines = [
-            '# Documentación de Secciones del Sistema (SGA)',
+            "# Documentación de Secciones — {$appName}",
             '',
-            '| Sección en el menú | Ruta en el menú | Archivo | Rutas | Reglas de campo |',
+            'Registro y Control Académico — Índice organizado según la estructura del menú del sistema.',
+            '',
+        ];
+
+        $renderedKeys = [];
+
+        foreach ($menuGroups as $groupTitle => $keys) {
+            $groupItems = [];
+            foreach ($keys as $key) {
+                if (isset($byKey[$key])) {
+                    $groupItems[] = $byKey[$key];
+                    $renderedKeys[$key] = true;
+                }
+            }
+
+            if ($groupItems === []) {
+                continue;
+            }
+
+            $lines = array_merge($lines, $this->renderIndexGroupTable($groupTitle, $groupItems));
+        }
+
+        $remaining = array_values(array_filter(
+            $summary,
+            fn (array $item): bool => !isset($renderedKeys[$item['section']])
+        ));
+
+        if ($remaining !== []) {
+            $lines = array_merge($lines, $this->renderIndexGroupTable('Otros Módulos', $remaining));
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<int, array{section: string, file: string, routes: int, rules: int}>  $items
+     * @return array<int, string>
+     */
+    private function renderIndexGroupTable(string $groupTitle, array $items): array
+    {
+        $lines = [
+            "## {$groupTitle}",
+            '',
+            '| Sección en el menú | Ubicación en el menú | Archivo | Rutas | Reglas de campo |',
             '| --- | --- | --- | ---: | ---: |',
         ];
 
-        foreach ($summary as $item) {
+        foreach ($items as $item) {
             $meta = $this->labels->sectionMeta($item['section']);
             $fileName = basename($item['file']);
             $lines[] = "| {$meta['title']} | {$meta['menuPath']} | [{$fileName}](./{$fileName}) | {$item['routes']} | {$item['rules']} |";
@@ -408,7 +707,7 @@ class SectionDocGenerator
 
         $lines[] = '';
 
-        return implode("\n", $lines);
+        return $lines;
     }
 
     /**
@@ -451,7 +750,7 @@ class SectionDocGenerator
      * @param  array<string, array<string, mixed>>  $policies
      * @return array<string, array<string, mixed>>
      */
-    private function matchPoliciesForSection(string $sectionKey, array $policies): array
+    public function matchPolicies(string $sectionKey, array $policies): array
     {
         $matched = [];
         $normalizedSection = str_replace(['admin-', '-', '_'], '', strtolower($sectionKey));

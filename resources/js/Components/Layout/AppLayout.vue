@@ -27,11 +27,7 @@
                             </div>
                         </template>
                         <template v-else>
-                            <img
-                                src="/pwa-192x192.png?v=lembra1"
-                                alt="LEMBRA"
-                                class="w-9 h-9 object-contain shrink-0"
-                            />
+                            <LembraLogo size-class="w-9 h-9 shrink-0" />
                         </template>
                         <div class="min-w-0">
                             <div class="font-extrabold text-main text-base leading-none tracking-tight">LEMBRA</div>
@@ -235,12 +231,14 @@
                             </svg>
                         </button>
 
-                        <!-- Logotipo del sistema en móvil (solo logo, sin bordes redondeados) -->
+                        <!-- Logotipo del sistema en móvil -->
                         <img
-                            :src="$page.props.school?.logo_path ? '/storage/' + $page.props.school.logo_path : '/pwa-192x192.png?v=lembra1'"
+                            v-if="$page.props.school?.logo_path"
+                            :src="'/storage/' + $page.props.school.logo_path"
                             alt="LEMBRA"
                             class="md:hidden w-8 h-8 object-contain shrink-0"
                         />
+                        <LembraLogo v-else size-class="md:hidden w-8 h-8 shrink-0" />
 
                         <!-- Usuario Logueado (solo escritorio) -->
                         <div
@@ -538,6 +536,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { usePage, router, Link } from '@inertiajs/vue3'
 import Swal from 'sweetalert2'
 import PwaInstallBanner from '@/Components/UI/PwaInstallBanner.vue'
+import LembraLogo from '@/Components/UI/LembraLogo.vue'
 import { useTheme } from '@/Composables/useTheme'
 
 const page = usePage()

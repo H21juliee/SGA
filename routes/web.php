@@ -190,4 +190,12 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('teachers',  [ImportController::class, 'teachers'])->name('teachers');
         Route::post('teachers', [ImportController::class, 'importTeachers'])->name('teachers.process');
     });
+
+    // Ruta oculta de documentación técnica (solo desarrolladores mediante clave en .env)
+    Route::prefix('_dev/docs')->name('dev.docs.')->group(function () {
+        Route::post('/unlock', [\App\Http\Controllers\Dev\DocumentationController::class, 'unlock'])->name('unlock');
+        Route::post('/lock', [\App\Http\Controllers\Dev\DocumentationController::class, 'lock'])->name('lock');
+        Route::post('/regenerate', [\App\Http\Controllers\Dev\DocumentationController::class, 'regenerate'])->name('regenerate');
+        Route::get('/{section?}', [\App\Http\Controllers\Dev\DocumentationController::class, 'index'])->name('index');
+    });
 });

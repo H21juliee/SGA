@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3'
 import { useTheme } from '@/Composables/useTheme'
+import LembraLogo from '@/Components/UI/LembraLogo.vue'
 
 const page = usePage()
 const { theme, toggleTheme } = useTheme()
@@ -189,11 +190,7 @@ function submit() {
                         <!-- LEMBRA Official Logo -->
                         <template v-else>
                             <div class="text-center flex flex-col items-center justify-center p-2">
-                                <img 
-                                    src="/images/lembra-logo.png" 
-                                    alt="LEMBRA — Registro y Control Académico" 
-                                    class="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl object-cover drop-shadow-xl hover:scale-105 transition-transform duration-500 border border-[var(--ui-border)]" 
-                                />
+                                <LembraLogo size-class="w-36 h-36 sm:w-44 sm:h-44 drop-shadow-xl hover:scale-105 transition-transform duration-500" />
                                 <h1 class="text-2xl font-extrabold text-inst tracking-tight leading-tight mt-5">
                                     LEMBRA
                                 </h1>

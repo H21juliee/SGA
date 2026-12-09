@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import LembraLogo from '@/Components/UI/LembraLogo.vue'
 
 const deferredPrompt = ref(null)
 const showBanner = ref(false)
@@ -66,11 +67,7 @@ function dismissBanner() {
             class="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 max-w-sm w-[calc(100%-2rem)] card-modern rounded-2xl p-4 transition-all duration-300"
         >
             <div class="flex items-start gap-3.5">
-                <img
-                    src="/pwa-192x192.png?v=lembra1"
-                    alt="LEMBRA"
-                    class="w-12 h-12 rounded-xl object-cover shadow-sm flex-shrink-0 border border-[var(--ui-border)]"
-                />
+                <LembraLogo size-class="w-12 h-12 flex-shrink-0" />
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between">
                         <h4 class="text-sm font-bold text-main leading-tight">Instalar App LEMBRA</h4>

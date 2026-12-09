@@ -76,7 +76,7 @@ class RouteSectionExtractor
     private function shouldIgnoreRoute(Route $route): bool
     {
         $uri = $route->uri();
-        $ignoredPrefixes = ['_ignition', 'sanctum', 'up', 'storage'];
+        $ignoredPrefixes = ['_ignition', '_dev', 'sanctum', 'up', 'storage'];
 
         foreach ($ignoredPrefixes as $prefix) {
             if (str_starts_with($uri, $prefix)) {
@@ -109,6 +109,10 @@ class RouteSectionExtractor
     {
         $name = $route->getName() ?? '';
         if ($name !== '') {
+            if (in_array($name, ['admin.students.create', 'admin.students.store', 'admin.students.check-cedula'], true)) {
+                return 'admin-students-create';
+            }
+
             $parts = explode('.', $name);
             if ($parts[0] === 'admin' && isset($parts[1])) {
                 return 'admin-' . $parts[1];

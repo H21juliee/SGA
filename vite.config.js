@@ -36,28 +36,28 @@ export default defineConfig({
                 scope: '/',
                 icons: [
                     {
-                        src: '/pwa-64x64.png?v=lembra1',
+                        src: '/pwa-64x64.png?v=lembra3',
                         sizes: '64x64',
                         type: 'image/png',
                     },
                     {
-                        src: '/pwa-192x192.png?v=lembra1',
+                        src: '/pwa-192x192.png?v=lembra3',
                         sizes: '192x192',
                         type: 'image/png',
                     },
                     {
-                        src: '/pwa-512x512.png?v=lembra1',
+                        src: '/pwa-512x512.png?v=lembra3',
                         sizes: '512x512',
                         type: 'image/png',
                     },
                     {
-                        src: '/maskable-icon-512x512.png?v=lembra1',
+                        src: '/maskable-icon-512x512.png?v=lembra3',
                         sizes: '512x512',
                         type: 'image/png',
                         purpose: 'maskable',
                     },
                     {
-                        src: '/apple-touch-icon.png?v=lembra1',
+                        src: '/apple-touch-icon.png?v=lembra3',
                         sizes: '180x180',
                         type: 'image/png',
                     },
