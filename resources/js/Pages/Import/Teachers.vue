@@ -195,9 +195,11 @@ function submit() {
 }
 
 const columns = [
-    { name: 'nombre',   required: true,  note: 'Nombre completo del docente. Ej: Carlos Ramírez' },
-    { name: 'email',    required: true,  note: 'Correo único. Ej: cramírez@escuela.edu.ve' },
-    { name: 'cedula',   required: true,  note: 'Formato: V-12345678 o E-12345678. Se usará como contraseña inicial.' },
-    { name: 'telefono', required: false, note: 'Opcional. Ej: 0414-1234567' },
+    { name: 'nombres',   required: true,  note: 'Nombres del docente (solo letras). Ej: Carlos Eduardo' },
+    { name: 'apellidos', required: true,  note: 'Apellidos del docente (solo letras). Ej: Ramírez Pérez' },
+    { name: 'email',     required: true,  note: 'Correo único. Ej: cramirez@escuela.edu.ve' },
+    { name: 'cedula',    required: true,  note: 'Formato: V-12345678, E-12345678 o Pasaporte P-AB123456. Se usará como contraseña inicial.' },
+    { name: 'telefono',  required: false, note: 'Opcional. Formato venezolano: 0414-1234567' },
+    { name: 'anos',      required: false, note: 'Opcional. Años asignados separados por coma (ej: 1,2,3 o Todos). Si queda vacío se asigna luego.' },
 ]
 </script>

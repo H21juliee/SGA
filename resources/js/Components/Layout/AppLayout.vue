@@ -22,7 +22,7 @@
                                 <img
                                     :src="'/storage/' + $page.props.school.logo_path"
                                     alt="Logo Plantel"
-                                    class="w-full h-full object-contain rounded-[0.4rem]"
+                                    class="w-full h-full object-contain"
                                 />
                             </div>
                         </template>
@@ -30,7 +30,7 @@
                             <img
                                 src="/pwa-192x192.png?v=lembra1"
                                 alt="LEMBRA"
-                                class="w-9 h-9 rounded-xl object-cover shadow-sm border border-[var(--ui-border)] shrink-0"
+                                class="w-9 h-9 object-contain shrink-0"
                             />
                         </template>
                         <div class="min-w-0">
@@ -235,12 +235,11 @@
                             </svg>
                         </button>
 
-                        <!-- Logotipo del sistema en móvil (solo logo, sin círculo) -->
+                        <!-- Logotipo del sistema en móvil (solo logo, sin bordes redondeados) -->
                         <img
                             :src="$page.props.school?.logo_path ? '/storage/' + $page.props.school.logo_path : '/pwa-192x192.png?v=lembra1'"
                             alt="LEMBRA"
                             class="md:hidden w-8 h-8 object-contain shrink-0"
-                            :class="$page.props.school?.logo_path ? 'rounded-[0.4rem]' : 'rounded-lg'"
                         />
 
                         <!-- Usuario Logueado (solo escritorio) -->

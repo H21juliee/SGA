@@ -139,53 +139,60 @@ function downloadBatch() {
 <template>
     <AppLayout
         title="Documentos PDF"
-        subtitle="Sábanas de calificaciones, listas de estudiantes y boletas en PDF"
+        subtitle="Sábanas de calificaciones, nóminas y boletas en PDF"
     >
         <div class="space-y-5 max-w-7xl mx-auto">
-            <!-- Filter Bar -->
-            <div v-if="!filters.section_id" class="card-modern rounded-2xl p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end justify-end">
-                    <!-- Selector de Año Escolar -->
-                    <div class="flex flex-col gap-1 min-w-[200px]">
-                        <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Año Escolar</label>
-                        <div class="relative">
-                            <select 
-                                v-model="schoolYearId" 
-                                @change="loadFiltered" 
-                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9"
-                            >
-                                <option v-for="year in schoolYears" :key="year.id" :value="year.id">
-                                    {{ year.name }} {{ year.is_active ? '★ (Activo)' : '' }}
-                                </option>
-                            </select>
-                            <i class="fas fa-calendar-alt absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
-                        </div>
-                    </div>
-            </div>
-
             <!-- Status Check -->
-            <div v-if="!currentYear" class="card-modern rounded-2xl bg-[var(--status-warning-soft)] border border-[#FFC107]/30 p-5">
+            <div v-if="!currentYear" class="card-modern rounded-2xl bg-[var(--status-warning-soft)] border border-[#FFC107]/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3 text-[var(--status-warning-text)]">
                     <i class="fas fa-exclamation-circle text-xl"></i>
                     <p class="font-bold text-sm">No se encontró información para el año escolar seleccionado.</p>
+                </div>
+                <div v-if="schoolYears.length > 0" class="relative min-w-[200px]">
+                    <select 
+                        v-model="schoolYearId" 
+                        @change="loadFiltered" 
+                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9"
+                    >
+                        <option v-for="year in schoolYears" :key="year.id" :value="year.id">
+                            {{ year.name }} {{ year.is_active ? '★ (Activo)' : '' }}
+                        </option>
+                    </select>
+                    <i class="fas fa-calendar-alt absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
                 </div>
             </div>
 
             <div v-else class="space-y-6">
                 <!-- Secciones Selection Grid -->
                 <div v-if="!filters.section_id">
-                    <div class="flex items-center justify-between mb-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <div class="flex items-center gap-2.5">
                             <div class="w-1.5 h-5 bg-[#003399] dark:bg-[#3B76F6] rounded-full"></div>
                             <h3 class="text-base font-extrabold text-main">
                                 Secciones Disponibles — <span class="text-inst">{{ currentYear.name }}</span>
                             </h3>
                         </div>
-                        <span v-if="currentYear.is_active" class="px-2.5 py-1 bg-[var(--status-success-soft)] text-[var(--status-success-text)] border border-[#28A745]/25 text-[10px] font-bold uppercase tracking-wider rounded-lg">
-                            Año Activo
-                        </span>
-                        <span v-else class="px-2.5 py-1 bg-[var(--ui-bg-subtle)] text-muted border border-[var(--ui-border)] text-[10px] font-bold uppercase tracking-wider rounded-lg">
-                            Histórico
-                        </span>
+                        <div class="flex items-center justify-between sm:justify-end gap-2.5">
+                            <span v-if="currentYear.is_active" class="px-2.5 py-1.5 bg-[var(--status-success-soft)] text-[var(--status-success-text)] border border-[#28A745]/25 text-[10px] font-bold uppercase tracking-wider rounded-lg shrink-0">
+                                Año Activo
+                            </span>
+                            <span v-else class="px-2.5 py-1.5 bg-[var(--ui-bg-subtle)] text-muted border border-[var(--ui-border)] text-[10px] font-bold uppercase tracking-wider rounded-lg shrink-0">
+                                Histórico
+                            </span>
+                            <div class="relative min-w-[190px]">
+                                <select 
+                                    v-model="schoolYearId" 
+                                    @change="loadFiltered" 
+                                    aria-label="Año Escolar"
+                                    class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9 shadow-xs"
+                                >
+                                    <option v-for="year in schoolYears" :key="year.id" :value="year.id">
+                                        {{ year.name }} {{ year.is_active ? '★ (Activo)' : '' }}
+                                    </option>
+                                </select>
+                                <i class="fas fa-calendar-alt absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                            </div>
+                        </div>
                     </div>
 
                     <div v-if="sections.length === 0" class="p-12 text-center card-modern rounded-2xl">
@@ -286,7 +293,7 @@ function downloadBatch() {
                                                     class="w-full flex items-center justify-center gap-2 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer"
                                                 >
                                                     <i class="fas fa-print text-xs"></i>
-                                                    Lista de Estudiantes
+                                                    Nómina
                                                 </button>
                                             </div>
                                         </div>

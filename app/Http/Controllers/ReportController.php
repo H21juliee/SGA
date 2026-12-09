@@ -100,31 +100,47 @@ class ReportController extends Controller
     }
 
     /**
-     * Generate PDF with list of students for a given year and section.
+     * Generate PDF with official Nómina format for a given year and section.
      */
     public function printStudents(Request $request, $yearId, $sectionId)
     {
         abort_unless($request->user()?->hasAnyPermission(['reports.students_list', 'reports.generate']), 403);
 
-        $year = SchoolYear::findOrFail($yearId);
+        $year = SchoolYear::with('studyPlan')->findOrFail($yearId);
         $section = Section::with('gradeLevel')->findOrFail($sectionId);
         $this->authorizeCoordinatorSection($request, $section);
 
-        // Obtener los estudiantes inscritos en la sección mediante la tabla de matriculas (enrollments)
-        $students = Enrollment::where('section_id', $sectionId)
+        $settings = \App\Models\SchoolSetting::allAsArray();
+
+        $students = Enrollment::where('school_year_id', $yearId)
+            ->where('section_id', $sectionId)
+            ->where('status', 'active')
             ->with('student')
             ->get()
             ->pluck('student')
-            ->sortBy('cedula')
+            ->filter()
+            ->sortBy(function ($student) {
+                $digits = preg_replace('/\D+/', '', (string) ($student->cedula ?? ''));
+                return [
+                    $digits !== '' ? (int) $digits : PHP_INT_MAX,
+                    (string) ($student->cedula ?? ''),
+                ];
+            })
             ->values();
 
-        $pdf = Pdf::loadView('pdf.students_list', [
-            'year' => $year,
-            'section' => $section,
-            'students' => $students,
-        ]);
+        $maleCount = $students->filter(fn ($s) => in_array(strtoupper((string) ($s->gender ?? '')), ['M', 'MASCULINO'], true))->count();
+        $femaleCount = $students->filter(fn ($s) => in_array(strtoupper((string) ($s->gender ?? '')), ['F', 'FEMENINO'], true))->count();
 
-        $fileName = sprintf('%s_%s_%s.pdf', $year->name, $section->gradeLevel->name,$section->name);
+        $pdf = Pdf::loadView('pdf.students_list', [
+            'year'        => $year,
+            'section'     => $section,
+            'students'    => $students,
+            'settings'    => $settings,
+            'maleCount'   => $maleCount,
+            'femaleCount' => $femaleCount,
+        ])->setPaper('letter', 'landscape');
+
+        $fileName = sprintf('Nomina_%s_%s_%s.pdf', $year->name, $section->gradeLevel->name, $section->name);
         return $pdf->download($fileName);
     }
 
