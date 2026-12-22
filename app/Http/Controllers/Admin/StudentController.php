@@ -34,8 +34,7 @@ class StudentController extends Controller implements \Illuminate\Routing\Contro
             new \Illuminate\Routing\Controllers\Middleware('permission:students.view', only: ['index', 'show', 'downloadFicha']),
             new \Illuminate\Routing\Controllers\Middleware('permission:students.create', only: ['create', 'store']),
             new \Illuminate\Routing\Controllers\Middleware('permission:students.create|students.edit', only: ['checkCedula']),
-            new \Illuminate\Routing\Controllers\Middleware('permission:students.edit', only: ['update']),
-            new \Illuminate\Routing\Controllers\Middleware('permission:students.delete', only: ['destroy']),
+            new \Illuminate\Routing\Controllers\Middleware('permission:students.edit', only: ['update', 'destroy']),
         ];
     }
 

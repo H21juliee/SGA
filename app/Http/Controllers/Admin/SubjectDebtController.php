@@ -19,7 +19,7 @@ class SubjectDebtController extends Controller implements \Illuminate\Routing\Co
     public static function middleware(): array
     {
         return [
-            new \Illuminate\Routing\Controllers\Middleware('permission:students.edit'),
+            new \Illuminate\Routing\Controllers\Middleware('permission:students.subject_debts'),
         ];
     }
 

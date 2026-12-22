@@ -38,6 +38,10 @@ const selectedGradeLevelName = computed(() => {
     return g ? g.name : ''
 })
 
+const isGradeLevelLocked = computed(() => {
+    return (props.gradeLevels?.length ?? 0) === 1 && Boolean(gradeLevelId.value)
+})
+
 const isFirstYear = computed(() => {
     const g = (props.gradeLevels || []).find(item => String(item.id) === String(gradeLevelId.value))
     if (!g) return false
@@ -219,12 +223,13 @@ function destroy(id) {
                             <select 
                                 v-model="gradeLevelId" 
                                 @change="onGradeChange" 
-                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm"
+                                :disabled="isGradeLevelLocked"
+                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm disabled:opacity-75 disabled:bg-slate-50 disabled:cursor-not-allowed"
                             >
                                 <option value="">Seleccionar Nivel...</option>
                                 <option v-for="grade in gradeLevels" :key="grade.id" :value="grade.id">{{ grade.name }}</option>
                             </select>
-                            <i class="fas fa-layer-group absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"></i>
+                            <i class="fas absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none" :class="isGradeLevelLocked ? 'fa-lock' : 'fa-layer-group'"></i>
                         </div>
                     </div>
 

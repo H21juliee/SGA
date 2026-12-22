@@ -5,17 +5,19 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicLoad;
 use App\Models\Grade;
+use App\Models\GradeLevel;
 use App\Models\Lapse;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Traits\AuthorizesCoordinatedLevels;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class CouncilAdjustmentController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
 {
-    use LogsActivity;
+    use LogsActivity, AuthorizesCoordinatedLevels;
     public static function middleware(): array
     {
         return [
@@ -28,13 +30,39 @@ class CouncilAdjustmentController extends Controller implements \Illuminate\Rout
     {
 
         $activeYear = SchoolYear::active()->first();
+        $user = $request->user();
+        $isCoordinator = $user && $user->isYearCoordinatorOnly();
+        $coordinatedLevelIds = ($isCoordinator && $activeYear)
+            ? $user->coordinatedGradeLevelIds($activeYear->id)
+            : [];
+
         $gradeLevelId = $request->input('grade_level_id');
         $sectionId    = $request->input('section_id');
         $subjectId    = $request->input('subject_id');
         $lapseId      = $request->input('lapse_id');
 
+        if ($isCoordinator && $gradeLevelId) {
+            $this->authorizeCoordinatedGradeLevel($user, (int) $gradeLevelId, $activeYear?->id);
+        } elseif ($isCoordinator && !$gradeLevelId && count($coordinatedLevelIds) === 1) {
+            $gradeLevelId = $coordinatedLevelIds[0];
+        }
+
+        $coordinatedGradeLevels = ($isCoordinator && !empty($coordinatedLevelIds))
+            ? GradeLevel::whereIn('id', $coordinatedLevelIds)->orderBy('order_num')->get(['id', 'name', 'order_num'])
+            : collect();
+
+        if ($isCoordinator && $sectionId) {
+            $targetSection = Section::find($sectionId);
+            if ($targetSection) {
+                $this->authorizeCoordinatedSection($user, $targetSection);
+            }
+        }
+
         $sections = $activeYear
-            ? Section::where('school_year_id', $activeYear->id)->with('gradeLevel')->get()
+            ? Section::where('school_year_id', $activeYear->id)
+                ->when($isCoordinator, fn ($q) => $q->whereIn('grade_level_id', $coordinatedLevelIds))
+                ->with('gradeLevel')
+                ->get()
             : collect();
 
         $subjects = collect();
@@ -69,11 +97,13 @@ class CouncilAdjustmentController extends Controller implements \Illuminate\Rout
         }
 
         return Inertia::render('Admin/CouncilAdjustments/Index', [
-            'activeYear' => $activeYear,
-            'sections'   => $sections,
-            'subjects'   => $subjects,
-            'lapses'     => $lapses,
-            'rows'       => $rows,
+            'activeYear'             => $activeYear,
+            'sections'               => $sections,
+            'subjects'               => $subjects,
+            'lapses'                 => $lapses,
+            'rows'                   => $rows,
+            'isCoordinator'          => $isCoordinator,
+            'coordinatedGradeLevels' => $coordinatedGradeLevels,
             'filters' => [
                 'grade_level_id' => $resolvedGradeLevelId,
                 'section_id'     => $sectionId,
@@ -90,7 +120,10 @@ class CouncilAdjustmentController extends Controller implements \Illuminate\Rout
             'council_adjustment' => 'required|integer|min:-5|max:5',
         ]);
 
-        $grade = Grade::with('enrollment.schoolYear', 'lapse')->findOrFail($validated['grade_id']);
+        $grade = Grade::with('enrollment.schoolYear', 'enrollment.section', 'lapse')->findOrFail($validated['grade_id']);
+        if ($grade->enrollment?->section) {
+            $this->authorizeCoordinatedSection($request->user(), $grade->enrollment->section);
+        }
         $schoolYear = $grade->enrollment?->schoolYear;
 
         if ($schoolYear && ($schoolYear->is_closed || !$schoolYear->is_active)) {
@@ -135,8 +168,12 @@ class CouncilAdjustmentController extends Controller implements \Illuminate\Rout
         ]);
 
         foreach ($validated['changes'] as $change) {
-            $grade = Grade::with('enrollment.schoolYear', 'lapse')->where('id', $change['grade_id'])->first();
+            $grade = Grade::with('enrollment.schoolYear', 'enrollment.section', 'lapse')->where('id', $change['grade_id'])->first();
             if (!$grade) continue;
+
+            if ($grade->enrollment?->section) {
+                $this->authorizeCoordinatedSection($request->user(), $grade->enrollment->section);
+            }
 
             $schoolYear = $grade->enrollment?->schoolYear;
             if ($schoolYear && ($schoolYear->is_closed || !$schoolYear->is_active)) {

@@ -14,10 +14,20 @@ const props = defineProps({
     schoolYears: { type: Array, default: () => [] },
     openLapseId: { type: Number, default: null },
     unassignedSubjectsCount: { type: Number, default: 0 },
+    isCoordinator: { type: Boolean, default: false },
+    isDualRole: { type: Boolean, default: false },
+    coordinatedGradeLevels: { type: Array, default: () => [] },
 })
 
+const onlyMyLoads = ref(false)
+
 const selectedYearId = ref(props.activeYear?.id)
-const gradeLevelId = ref('')
+const gradeLevelId = ref(
+    props.isCoordinator && props.coordinatedGradeLevels?.length === 1
+        ? props.coordinatedGradeLevels[0].id
+        : ''
+)
+const isLoading = ref(false)
 const sectionName = ref('')
 const statusFilter = ref('') // '', 'pending', 'complete', 'partial', 'empty'
 
@@ -70,6 +80,10 @@ watch(() => props.openLapseId, (newOpenId) => {
 })
 
 const gradeLevels = computed(() => {
+    if (props.isCoordinator && props.coordinatedGradeLevels?.length > 0) {
+        return props.coordinatedGradeLevels
+    }
+
     const uniqueLevels = []
     const levelIds = new Set()
     
@@ -82,6 +96,10 @@ const gradeLevels = computed(() => {
     })
     
     return uniqueLevels.sort((a, b) => a.order_num - b.order_num)
+})
+
+const isGradeLevelLocked = computed(() => {
+    return props.isCoordinator && (gradeLevels.value?.length ?? 0) === 1 && Boolean(gradeLevelId.value)
 })
 
 const sections = computed(() => {
@@ -166,6 +184,10 @@ const statsSummary = computed(() => {
 
 const filteredLoads = computed(() => {
     let result = enrichedProcessedLoads.value
+
+    if (props.isDualRole && onlyMyLoads.value) {
+        result = result.filter(load => Boolean(load.is_own_load))
+    }
     
     if (gradeLevelId.value) {
         result = result.filter(load => load.section?.grade_level?.id == gradeLevelId.value)
@@ -189,7 +211,16 @@ const filteredLoads = computed(() => {
 })
 
 function changeYear() {
-    router.get('/grades', { school_year_id: selectedYearId.value })
+    router.get('/grades', { school_year_id: selectedYearId.value }, {
+        preserveState: true,
+        preserveScroll: true,
+        onStart: () => {
+            isLoading.value = true
+        },
+        onFinish: () => {
+            isLoading.value = false
+        },
+    })
 }
 </script>
 
@@ -267,13 +298,14 @@ function changeYear() {
                             <select 
                                 v-model="selectedYearId" 
                                 @change="changeYear"
-                                class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all appearance-none cursor-pointer"
+                                :disabled="isCoordinator || isLoading"
+                                class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all appearance-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                             >
                                 <option v-for="year in schoolYears" :key="year.id" :value="year.id">
                                     {{ year.name }} {{ year.is_active ? '— (Actual)' : '' }}
                                 </option>
                             </select>
-                            <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                            <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-chevron-down'"></i>
                         </div>
                     </div>
 
@@ -304,12 +336,13 @@ function changeYear() {
                         <div class="relative">
                             <select 
                                 v-model="gradeLevelId" 
-                                class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all appearance-none cursor-pointer"
+                                :disabled="isGradeLevelLocked || isLoading"
+                                class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all appearance-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                             >
-                                <option value="">Todos los Años</option>
+                                <option v-if="!isGradeLevelLocked" value="">Todos los Años</option>
                                 <option v-for="lvl in gradeLevels" :key="lvl.id" :value="lvl.id">{{ lvl.name }}</option>
                             </select>
-                            <i class="fas fa-filter absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                            <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isGradeLevelLocked ? 'fa-lock' : 'fa-filter'"></i>
                         </div>
                     </div>
 
@@ -348,7 +381,50 @@ function changeYear() {
                 </div>
                     </div>
                 </div>
+
+                <!-- Switch Coordinación vs Mis Materias (solo si tiene rol Coordinador + Docente) -->
+                <div v-if="isDualRole" class="mt-3 pt-3 border-t border-[var(--ui-border-subtle)] flex flex-wrap items-center justify-between gap-3">
+                    <div class="inline-flex p-1 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)]">
+                        <button
+                            type="button"
+                            @click="onlyMyLoads = false"
+                            :class="!onlyMyLoads ? 'bg-[#003399] text-white dark:bg-[#7BA8FF] dark:text-slate-900 shadow-xs' : 'text-muted hover:text-main'"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            Todas (Coordinación)
+                        </button>
+                        <button
+                            type="button"
+                            @click="onlyMyLoads = true"
+                            :class="onlyMyLoads ? 'bg-[#003399] text-white dark:bg-[#7BA8FF] dark:text-slate-900 shadow-xs' : 'text-muted hover:text-main'"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            Mis Materias (Docente)
+                        </button>
+                    </div>
+                    <p class="text-[11px] font-medium text-muted">
+                        Solo puedes editar notas en tus materias asignadas; las demás se muestran en modo supervisión.
+                    </p>
+                </div>
             </div>
+
+            <!-- Contenido de Resultados con Loader -->
+            <div class="relative space-y-5">
+                <div
+                    v-if="isLoading"
+                    class="absolute inset-0 z-20 rounded-2xl bg-[var(--ui-bg-main)]/80 backdrop-blur-[2px] flex flex-col items-center justify-start pt-16 px-4"
+                >
+                    <div class="card-modern rounded-2xl px-6 py-5 flex items-center gap-3.5 shadow-lg border border-[var(--ui-border)]">
+                        <svg class="w-5 h-5 animate-spin text-inst shrink-0" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        <div>
+                            <p class="text-xs font-extrabold text-main uppercase tracking-wider">Cargando información...</p>
+                            <p class="text-[11px] text-muted font-medium">Actualizando gestión de notas</p>
+                        </div>
+                    </div>
+                </div>
 
             <!-- Quick Summary Bar: acordeón compacto en móvil, grid completo en escritorio -->
             <div v-if="activeYear && loads.length > 0" class="md:hidden card-modern rounded-2xl overflow-hidden">
@@ -493,7 +569,7 @@ function changeYear() {
                 </div>
                 <h3 class="text-lg font-bold text-main">No se encontraron materias con el filtro actual</h3>
                 <p class="text-muted text-sm mt-1 max-w-sm mx-auto">Intenta cambiar o limpiar los filtros seleccionados arriba.</p>
-                <button @click="gradeLevelId = ''; sectionName = ''; statusFilter = ''" class="mt-4 px-4 py-2 bg-[var(--inst-primary-soft)] text-inst font-bold text-xs rounded-xl hover:opacity-80 transition cursor-pointer">
+                <button @click="if (!isGradeLevelLocked) gradeLevelId = ''; sectionName = ''; statusFilter = ''" class="mt-4 px-4 py-2 bg-[var(--inst-primary-soft)] text-inst font-bold text-xs rounded-xl hover:opacity-80 transition cursor-pointer">
                     Limpiar Filtros
                 </button>
             </div>
@@ -525,13 +601,18 @@ function changeYear() {
                             <h3 class="text-base font-extrabold text-main group-hover:text-inst transition-colors leading-snug">
                                 {{ load.subject?.name }}
                             </h3>
-                            <span class="px-2 py-0.5 rounded-md bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted font-bold text-[10px] shrink-0">
-                                {{ load.subject?.code }}
-                            </span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span v-if="isDualRole && load.is_own_load" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px] uppercase">
+                                    Mi Materia
+                                </span>
+                                <span class="px-2 py-0.5 rounded-md bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-muted font-bold text-[10px]">
+                                    {{ load.subject?.code }}
+                                </span>
+                            </div>
                         </div>
 
-                        <!-- Teacher Info (if Admin) -->
-                        <div v-if="isAdmin && load.teacher" class="flex items-center gap-2 mt-1 mb-3 text-xs font-medium text-muted">
+                        <!-- Teacher Info (if Admin or Coordinator) -->
+                        <div v-if="(isAdmin || isCoordinator) && load.teacher" class="flex items-center gap-2 mt-1 mb-3 text-xs font-medium text-muted">
                             <i class="fas fa-chalkboard-teacher text-[11px]"></i>
                             <span class="truncate">{{ load.teacher.name }}</span>
                         </div>
@@ -574,7 +655,9 @@ function changeYear() {
 
                     <!-- Lapses Selection Buttons -->
                     <div class="space-y-2 mt-2 pt-3 border-t border-[var(--ui-border-subtle)]">
-                        <p class="text-[10px] font-bold text-muted uppercase tracking-wider">Seleccionar Lapso para Calificar</p>
+                        <p class="text-[10px] font-bold text-muted uppercase tracking-wider">
+                            {{ (!isDualRole || load.is_own_load) ? 'Seleccionar Lapso para Calificar' : 'Ver Notas por Lapso (Solo Lectura)' }}
+                        </p>
                         <div class="grid grid-cols-3 gap-2">
                             <Link
                                 v-for="lapse in lapses"
@@ -601,6 +684,7 @@ function changeYear() {
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
     </AppLayout>

@@ -33,7 +33,7 @@ final class AttendanceCoordinationService
         $gradeLevelId = !empty($filters['grade_level_id']) ? (int) $filters['grade_level_id'] : null;
         $sectionId = !empty($filters['section_id']) ? (int) $filters['section_id'] : null;
 
-        if ($isCoordinator && $gradeLevelId && !in_array($gradeLevelId, $coordinatedIds, true)) {
+        if ($isCoordinator && (!$gradeLevelId || !in_array($gradeLevelId, $coordinatedIds, true))) {
             $gradeLevelId = $coordinatedIds[0] ?? null;
         }
 
@@ -188,6 +188,7 @@ final class AttendanceCoordinationService
             ->values();
 
         return [
+            'isCoordinator'  => $isCoordinator,
             'filters'        => [
                 'date'           => $date,
                 'grade_level_id' => $gradeLevelId ? (string) $gradeLevelId : '',
@@ -220,7 +221,7 @@ final class AttendanceCoordinationService
         $coordinatedIds = $isCoordinator ? $user->coordinatedGradeLevelIds($selectedYear->id) : [];
 
         $gradeLevelId = !empty($filters['grade_level_id']) ? (int) $filters['grade_level_id'] : null;
-        if ($isCoordinator && $gradeLevelId && !in_array($gradeLevelId, $coordinatedIds, true)) {
+        if ($isCoordinator && (!$gradeLevelId || !in_array($gradeLevelId, $coordinatedIds, true))) {
             $gradeLevelId = $coordinatedIds[0] ?? null;
         }
 
@@ -320,8 +321,9 @@ final class AttendanceCoordinationService
         }
 
         return [
-            'mode'        => 'lapse',
-            'filters'     => [
+            'mode'          => 'lapse',
+            'isCoordinator' => $isCoordinator,
+            'filters'       => [
                 'lapse_id'       => $selectedLapse ? (string) $selectedLapse->id : '',
                 'grade_level_id' => $gradeLevelId ? (string) $gradeLevelId : '',
                 'section_id'     => $sectionId ? (string) $sectionId : '',

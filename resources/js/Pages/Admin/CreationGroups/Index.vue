@@ -7,6 +7,7 @@ import Swal from 'sweetalert2'
 const props = defineProps({
     years: { type: Array, default: () => [] },
     selectedYearId: { type: Number, default: null },
+    isCoordinator: { type: Boolean, default: false },
     gradeLevels: { type: Array, default: () => [] },
     teachers: { type: Array, default: () => [] },
     groups: { type: Array, default: () => [] },
@@ -14,6 +15,8 @@ const props = defineProps({
 })
 
 const yearId = ref(props.selectedYearId || '')
+const selectedYear = computed(() => (props.years || []).find(y => Number(y.id) === Number(yearId.value)) || null)
+const isHistoricalYear = computed(() => Boolean(selectedYear.value && (!selectedYear.value.is_active || selectedYear.value.is_closed)))
 const openGrades = ref({})
 
 const showGroupModal = ref(false)
@@ -182,11 +185,19 @@ function saveStudents() {
                 </p>
                 <div class="w-full sm:w-64 shrink-0">
                     <label class="block text-[10px] font-black text-muted uppercase tracking-wider mb-1">Año Escolar</label>
-                    <select v-model="yearId" @change="changeYear" class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-xs font-bold text-main outline-none cursor-pointer">
-                        <option v-for="y in years" :key="y.id" :value="y.id">
-                            {{ y.name }} {{ y.is_active ? '— (Actual)' : '' }}
-                        </option>
-                    </select>
+                    <div class="relative">
+                        <select
+                            v-model="yearId"
+                            @change="changeYear"
+                            :disabled="isCoordinator"
+                            class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl pl-3.5 pr-9 py-2 text-xs font-bold text-main outline-none cursor-pointer appearance-none disabled:opacity-75 disabled:cursor-not-allowed"
+                        >
+                            <option v-for="y in years" :key="y.id" :value="y.id">
+                                {{ y.name }} {{ y.is_active ? '— (Actual)' : '' }}
+                            </option>
+                        </select>
+                        <i class="fas absolute right-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-chevron-down'"></i>
+                    </div>
                 </div>
             </div>
 
@@ -256,15 +267,16 @@ function saveStudents() {
 
                                         <div class="flex items-center gap-2 pt-2 border-t border-[var(--ui-border)]">
                                             <button
-                                                v-if="$can('academic_load.manage') || $can('academic_load.assign')"
+                                                v-if="$can('creation_groups.view') || $can('creation_groups.enroll')"
                                                 type="button"
                                                 @click="openStudentsModal(group)"
                                                 class="flex-1 py-1.5 px-2.5 rounded-lg bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-[11px] font-black text-main hover:border-[#003399]/50 transition-all cursor-pointer"
                                             >
-                                                <i class="fas fa-users mr-1"></i> Integrantes
+                                                <i class="fas fa-users mr-1"></i>
+                                                {{ ($can('creation_groups.enroll') && !isHistoricalYear) ? 'Integrantes' : 'Ver Integrantes' }}
                                             </button>
                                             <button
-                                                v-if="$can('academic_load.manage') || $can('academic_load.assign')"
+                                                v-if="$can('creation_groups.manage') && !isHistoricalYear"
                                                 type="button"
                                                 @click="openEditGroup(group)"
                                                 class="w-8 h-8 rounded-lg bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted hover:text-[#003399] flex items-center justify-center cursor-pointer"
@@ -273,7 +285,7 @@ function saveStudents() {
                                                 <i class="fas fa-pen text-[10px]"></i>
                                             </button>
                                             <button
-                                                v-if="$can('academic_load.manage')"
+                                                v-if="$can('creation_groups.delete') && !isHistoricalYear && (group.enrollments?.length || 0) === 0"
                                                 type="button"
                                                 @click="deleteGroup(group)"
                                                 class="w-8 h-8 rounded-lg bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted hover:text-rose-600 flex items-center justify-center cursor-pointer"
@@ -285,7 +297,7 @@ function saveStudents() {
                                     </div>
                                 </div>
 
-                                <div v-if="($can('academic_load.manage') || $can('academic_load.assign')) && selectedYearId" class="flex justify-end">
+                                <div v-if="$can('creation_groups.manage') && selectedYearId && !isHistoricalYear" class="flex justify-end">
                                     <button
                                         type="button"
                                         @click="openCreateGroup(grade)"
@@ -371,16 +383,18 @@ function saveStudents() {
                 </div>
 
                 <div class="flex-1 overflow-y-auto space-y-1.5 pr-1">
-                    <div v-if="modalGradeStudents.length === 0" class="py-10 text-center text-xs font-bold text-muted">
-                        No hay estudiantes matriculados en este año con ese filtro.
+                    <div v-if="(($can('creation_groups.enroll') && !isHistoricalYear) ? modalGradeStudents : modalGradeStudents.filter(s => selectedEnrollmentIds.includes(s.id))).length === 0" class="py-10 text-center text-xs font-bold text-muted">
+                        {{ ($can('creation_groups.enroll') && !isHistoricalYear) ? 'No hay estudiantes matriculados en este año con ese filtro.' : 'Este grupo aún no tiene integrantes inscritos.' }}
                     </div>
                     <label
-                        v-for="stu in modalGradeStudents"
+                        v-for="stu in (($can('creation_groups.enroll') && !isHistoricalYear) ? modalGradeStudents : modalGradeStudents.filter(s => selectedEnrollmentIds.includes(s.id)))"
                         :key="stu.id"
-                        class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/40 cursor-pointer"
+                        class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)]"
+                        :class="($can('creation_groups.enroll') && !isHistoricalYear) ? 'hover:border-[#003399]/40 cursor-pointer' : ''"
                     >
                         <div class="flex items-center gap-3 min-w-0">
                             <input
+                                v-if="$can('creation_groups.enroll') && !isHistoricalYear"
                                 type="checkbox"
                                 :checked="selectedEnrollmentIds.includes(stu.id)"
                                 @change="toggleEnrollment(stu.id)"
@@ -392,7 +406,7 @@ function saveStudents() {
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <span v-if="stu.other_group" class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
+                            <span v-if="$can('creation_groups.enroll') && !isHistoricalYear && stu.other_group" class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
                                 En: {{ stu.other_group }}
                             </span>
                             <span class="px-2 py-0.5 rounded bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-[10px] font-black text-main">
@@ -404,9 +418,9 @@ function saveStudents() {
 
                 <div class="flex justify-end gap-2 pt-2 border-t border-[var(--ui-border)] shrink-0">
                     <button type="button" @click="showStudentsModal = false" class="px-4 py-2 rounded-xl bg-[var(--ui-bg-subtle)] text-xs font-bold text-muted cursor-pointer">
-                        Cancelar
+                        {{ ($can('creation_groups.enroll') && !isHistoricalYear) ? 'Cancelar' : 'Cerrar' }}
                     </button>
-                    <button type="button" @click="saveStudents" :disabled="savingStudents" class="px-5 py-2 rounded-xl btn-inst text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50">
+                    <button v-if="$can('creation_groups.enroll') && !isHistoricalYear" type="button" @click="saveStudents" :disabled="savingStudents" class="px-5 py-2 rounded-xl btn-inst text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50">
                         Guardar Integrantes
                     </button>
                 </div>

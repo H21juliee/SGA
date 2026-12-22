@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicLoad;
+use App\Models\CreationGroup;
 use App\Models\GradeLevel;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
@@ -184,8 +187,8 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
             $passwordHash = Hash::make($validated['password']);
         }
 
-        $firstName = trim($validated['first_name']);
-        $lastName  = trim($validated['last_name']);
+        $firstName = mb_strtoupper(trim($validated['first_name']), 'UTF-8');
+        $lastName  = mb_strtoupper(trim($validated['last_name']), 'UTF-8');
         $fullName  = trim("{$firstName} {$lastName}");
 
         $user = User::create([
@@ -280,10 +283,32 @@ class UserController extends Controller implements \Illuminate\Routing\Controlle
 
         $validated = $request->validate($rules, $messages);
 
+        $wasTeacher = $user->hasRole('Docente');
+        $isActiveNow = $isTargetSuperAdmin ? true : (bool) $validated['is_active'];
+
+        if (($wasTeacher && !$isTeacherRole) || ($wasTeacher && $user->is_active && !$isActiveNow)) {
+            $activeYear = SchoolYear::active()->first();
+            if ($activeYear) {
+                $activeLoadsCount = AcademicLoad::where('teacher_id', $user->id)
+                    ->where('school_year_id', $activeYear->id)
+                    ->count();
+                $activeGroupsCount = CreationGroup::where('teacher_id', $user->id)
+                    ->where('school_year_id', $activeYear->id)
+                    ->count();
+                $totalAssigned = $activeLoadsCount + $activeGroupsCount;
+
+                if ($totalAssigned > 0) {
+                    return back()->withErrors([
+                        'roles' => "No se puede quitar el rol de Docente ni desactivar a {$user->name} porque tiene {$totalAssigned} materia(s)/grupo(s) asignado(s) en el período escolar activo ({$activeYear->name}). Reasigna primero su carga académica.",
+                    ]);
+                }
+            }
+        }
+
         $before = $user->only(['name', 'first_name', 'last_name', 'email', 'cedula', 'phone', 'is_active']);
 
-        $firstName = trim($validated['first_name']);
-        $lastName  = trim($validated['last_name']);
+        $firstName = mb_strtoupper(trim($validated['first_name']), 'UTF-8');
+        $lastName  = mb_strtoupper(trim($validated['last_name']), 'UTF-8');
         $fullName  = trim("{$firstName} {$lastName}");
 
         $user->update([

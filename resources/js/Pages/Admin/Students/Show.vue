@@ -779,7 +779,8 @@ const studentStatusMap = {
                                 </span>
                             </div>
 
-                            <button @click="openEditStudentModal"
+                            <button v-if="$can('students.edit')"
+                                    @click="openEditStudentModal"
                                     class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs shadow-sm flex items-center gap-2 transition-all hover:border-primary-300 hover:text-primary-600 hover:shadow shrink-0">
                                 <i class="fas fa-user-edit text-primary-500"></i>
                                 <span>Editar Estudiante</span>
@@ -1082,7 +1083,7 @@ const studentStatusMap = {
                     </div>
 
                     <div class="flex items-center gap-2.5 self-start sm:self-auto">
-                        <button @click.stop="openDebtModal()"
+                        <button v-if="$can('students.subject_debts')" @click.stop="openDebtModal()"
                                 class="px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs shadow-md shadow-primary-500/20 flex items-center gap-2 transition-all hover:scale-105 shrink-0">
                             <i class="fas fa-plus"></i>
                             <span>Asignar</span>
@@ -1156,7 +1157,7 @@ const studentStatusMap = {
                                     </div>
                                 </div>
 
-                                <div class="flex items-center justify-end gap-1.5 pt-3 mt-3 border-t"
+                                <div v-if="$can('students.subject_debts')" class="flex items-center justify-end gap-1.5 pt-3 mt-3 border-t"
                                      :class="debt.status === 'resolved' ? 'border-emerald-200/50' : 'border-amber-200/50'">
                                     <button @click="openDebtModal(debt)"
                                             class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1 transition-colors shadow-sm"
@@ -1459,7 +1460,7 @@ const studentStatusMap = {
             </div>
 
         <!-- Modal Asignar Materia Pendiente -->
-        <div v-if="isDebtModalOpen"
+        <div v-if="$can('students.subject_debts') && isDebtModalOpen"
              class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
             <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scale-up border border-slate-100"
                  @click.stop>
@@ -1607,7 +1608,7 @@ const studentStatusMap = {
         </div>
 
         <!-- Modal Editar Estudiante (5 Secciones Completas) -->
-        <Modal :show="showEditStudentModal" @close="showEditStudentModal = false" max-width="4xl">
+        <Modal v-if="$can('students.edit')" :show="showEditStudentModal" @close="showEditStudentModal = false" max-width="4xl">
             <div class="p-6 sm:p-8 max-h-[90vh] overflow-y-auto custom-scrollbar">
                 <div class="flex items-center justify-between mb-6">
                     <div>

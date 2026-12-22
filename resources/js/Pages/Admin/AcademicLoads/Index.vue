@@ -5,9 +5,14 @@
     >
         <div class="space-y-6">
             <!-- Top Bar: Mode Switch + School Year Filter -->
+            <div v-if="isHistoricalYear" class="flex items-center gap-3 p-3.5 rounded-2xl bg-[var(--status-warning-soft)] border border-[#FFC107]/30 text-xs font-semibold text-[var(--status-warning-text)]">
+                <i class="fas fa-lock"></i>
+                <span>Período histórico o cerrado: la carga académica se muestra en modo de solo lectura.</span>
+            </div>
             <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div class="inline-flex p-1 rounded-2xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] self-start">
                     <button
+                        v-if="!isCoordinator"
                         type="button"
                         @click="viewMode = 'teacher'"
                         :class="viewMode === 'teacher' ? 'bg-[#003399] text-white shadow-sm dark:bg-[#7BA8FF] dark:text-slate-900' : 'text-muted hover:text-main'"
@@ -42,14 +47,22 @@
                         />
                     </div>
 
-                    <div class="w-full sm:w-56">
-                        <label class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1">Año Escolar</label>
-                        <select v-model="schoolYearId" @change="loadData" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-main shadow-sm focus:border-primary-500 focus:ring-primary-500">
-                            <option value="">Seleccione un año...</option>
-                            <option v-for="year in years" :key="year.id" :value="year.id">
-                                {{ year.name }}
-                            </option>
-                        </select>
+                    <div class="w-full sm:w-60">
+                        <label class="block text-[10px] font-black text-muted uppercase tracking-wider ml-1 mb-1">Año Escolar</label>
+                        <div class="relative">
+                            <select
+                                v-model="schoolYearId"
+                                @change="loadData"
+                                :disabled="isCoordinator"
+                                class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl pl-3.5 pr-9 py-2.5 text-xs font-bold text-main focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
+                            >
+                                <option v-if="!isCoordinator" value="">Seleccione un año...</option>
+                                <option v-for="year in years" :key="year.id" :value="year.id">
+                                    {{ year.name }} {{ year.is_active ? '— (Actual)' : '' }}
+                                </option>
+                            </select>
+                            <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-chevron-down'"></i>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -142,7 +155,7 @@
                                         >
                                             <div class="overflow-hidden">
                                                 <div class="p-3 pt-2.5 border-t border-[var(--ui-border)] space-y-2.5">
-                                                    <div v-if="$can('academic_load.assign')" class="flex items-center justify-between gap-2">
+                                                    <div v-if="canAssignLoad" class="flex items-center justify-between gap-2">
                                                         <span class="text-[10px] font-bold uppercase tracking-wider text-muted">Secciones</span>
                                                         <button
                                                             type="button"
@@ -161,7 +174,7 @@
                                                             v-for="sec in grade.sections"
                                                             :key="'mc-' + sec.id"
                                                             type="button"
-                                                            :disabled="!$can('academic_load.assign')"
+                                                            :disabled="!canAssignLoad"
                                                             @click="toggleMatrixCell(sec, row.cells[sec.id])"
                                                             class="px-2.5 py-2 rounded-xl text-[11px] font-black transition-all border cursor-pointer disabled:opacity-50 text-center"
                                                             :class="matrixCellClass(row.cells[sec.id])"
@@ -174,7 +187,7 @@
                                                                 Sin docente
                                                             </span>
                                                             <span v-else class="block mt-0.5 truncate">
-                                                                {{ teacherShortName(row.cells[sec.id].teacher_id) }}
+                                                                {{ teacherShortName(row.cells[sec.id].teacher_id, row.cells[sec.id].teacher_name) }}
                                                             </span>
                                                         </button>
                                                     </div>
@@ -193,7 +206,7 @@
                                                 <th v-for="sec in grade.sections" :key="sec.id" class="py-2.5 px-2 text-center">
                                                     Sec. {{ sec.name }}
                                                 </th>
-                                                <th v-if="$can('academic_load.assign')" class="py-2.5 pl-3 text-right">Acción Rápida</th>
+                                                <th v-if="canAssignLoad" class="py-2.5 pl-3 text-right">Acción Rápida</th>
                                             </tr>
                                         </thead>
                                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -222,11 +235,11 @@
                                                             Sin docente
                                                         </template>
                                                         <template v-else>
-                                                            <span class="truncate block max-w-[110px] mx-auto">{{ teacherShortName(row.cells[sec.id].teacher_id) }}</span>
+                                                            <span class="truncate block max-w-[110px] mx-auto">{{ teacherShortName(row.cells[sec.id].teacher_id, row.cells[sec.id].teacher_name) }}</span>
                                                         </template>
                                                     </button>
                                                 </td>
-                                                <td v-if="$can('academic_load.assign')" class="py-2.5 pl-3 text-right whitespace-nowrap">
+                                                <td v-if="canAssignLoad" class="py-2.5 pl-3 text-right whitespace-nowrap">
                                                     <button
                                                         type="button"
                                                         @click="toggleRowForTeacher(grade, row)"
@@ -351,16 +364,25 @@
                                                 </template>
                                                 <template v-else>
                                                     <label class="block text-xs font-bold text-slate-500 mb-1">Docente Asignado</label>
-                                                    <div class="flex gap-2">
+                                                    <div v-if="canAssignLoad" class="flex gap-2">
                                                         <div class="flex-1">
                                                             <SearchableSelect
                                                                 :modelValue="subject.teacher_id"
                                                                 :options="getTeachersOptionsForGrade(grade.id, subject.teacher_id)"
                                                                 placeholder="Sin asignar"
                                                                 @update:modelValue="handleTeacherChange(section, subject, $event)"
-                                                                :disabled="!$can('academic_load.assign')"
                                                             />
                                                         </div>
+                                                    </div>
+                                                    <div
+                                                        v-else
+                                                        class="w-full rounded-xl px-3.5 py-2.5 text-xs font-bold border flex items-center gap-2"
+                                                        :class="subject.teacher_id
+                                                            ? 'bg-[var(--ui-bg-subtle)] border-[var(--ui-border)] text-main'
+                                                            : 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/50 text-rose-600 dark:text-rose-300'"
+                                                    >
+                                                        <i class="fas text-[11px]" :class="subject.teacher_id ? 'fa-user-check text-primary-500' : 'fa-user-slash'"></i>
+                                                        <span class="truncate">{{ getAssignedTeacherName(subject.teacher_id) }}</span>
                                                     </div>
                                                 </template>
                                             </div>
@@ -390,7 +412,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { Link, router } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import SearchableSelect from '@/Components/UI/SearchableSelect.vue'
 import Swal from 'sweetalert2'
@@ -399,12 +421,20 @@ const props = defineProps({
     tree: { type: Array, default: () => [] },
     years: { type: Array, default: () => [] },
     teachers: { type: Array, default: () => [] },
+    isCoordinator: { type: Boolean, default: false },
     filters: { type: Object, default: () => ({}) },
 })
 
-const viewMode = ref('teacher')
+const viewMode = ref(props.isCoordinator ? 'section' : 'teacher')
 const selectedTeacherId = ref(props.teachers[0]?.id || null)
 const schoolYearId = ref(props.filters.school_year_id || '')
+const selectedYear = computed(() => (props.years || []).find(y => Number(y.id) === Number(schoolYearId.value)) || null)
+const isHistoricalYear = computed(() => Boolean(selectedYear.value && (!selectedYear.value.is_active || selectedYear.value.is_closed)))
+const page = usePage()
+const canAssignLoad = computed(() => {
+    const perms = page.props.auth?.permissions || []
+    return perms.includes('academic_load.assign') && !isHistoricalYear.value
+})
 const openGrades = ref([])
 const openSections = ref([]) // IDs de secciones expandidas
 const openMobileSubjects = ref([])
@@ -451,6 +481,12 @@ const teachersOptions = computed(() => {
         return { value: t.id, label: hrs > 0 ? `${t.name} (${hrs}h/sem)` : t.name }
     })
 })
+
+function getAssignedTeacherName(teacherId) {
+    if (!teacherId) return 'Sin asignar'
+    const teacher = props.teachers.find(t => Number(t.id) === Number(teacherId))
+    return teacher?.name || 'Sin asignar'
+}
 
 const selectedTeacher = computed(() =>
     props.teachers.find(t => Number(t.id) === Number(selectedTeacherId.value)) || null
@@ -519,10 +555,11 @@ function getGradeSubjectMatrix(grade) {
         })
 }
 
-function teacherShortName(teacherId) {
+function teacherShortName(teacherId, teacherName = null) {
     const t = props.teachers.find(x => Number(x.id) === Number(teacherId))
-    if (!t) return 'Otro'
-    const parts = t.name.trim().split(/\s+/)
+    const fullName = t?.name || teacherName
+    if (!fullName) return 'Sin asignar'
+    const parts = fullName.trim().split(/\s+/)
     return parts.slice(0, 2).join(' ')
 }
 
@@ -540,7 +577,7 @@ function matrixCellTitle(cell) {
     if (!cell?.teacher_id) return 'Clic para asignar al docente seleccionado'
     if (Number(cell.teacher_id) === Number(selectedTeacherId.value)) return 'Clic para quitar asignación'
     const t = props.teachers.find(x => Number(x.id) === Number(cell.teacher_id))
-    return `Asignado a ${t?.name || 'otro docente'}. Clic para reasignar.`
+    return `Asignado a ${t?.name || cell.teacher_name || 'docente asignado'}. Clic para reasignar.`
 }
 
 function toggleMatrixCell(section, cell) {
@@ -551,7 +588,7 @@ function toggleMatrixCell(section, cell) {
         return
     }
     if (cell.teacher_id) {
-        const currentName = teacherShortName(cell.teacher_id)
+        const currentName = teacherShortName(cell.teacher_id, cell.teacher_name)
         Swal.fire({
             title: '¿Reasignar docente?',
             text: `${cell.name} (Sec. ${section.name}) está asignada a ${currentName}. ¿Deseas reasignarla?`,

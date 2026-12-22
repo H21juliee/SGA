@@ -9,8 +9,10 @@ const props = defineProps({
     sections:   Array,
     subjects:   Array,
     lapses:     Array,
-    rows:       Array,
-    filters:    Object,
+    rows:                   Array,
+    filters:                Object,
+    isCoordinator:          { type: Boolean, default: false },
+    coordinatedGradeLevels: { type: Array, default: () => [] },
 })
 
 const gradeLevelId = ref(props.filters.grade_level_id ? (parseInt(props.filters.grade_level_id) || '') : '')
@@ -30,6 +32,10 @@ if (!gradeLevelId.value && sectionId.value) {
 }
 
 const gradeLevels = computed(() => {
+    if (props.isCoordinator && props.coordinatedGradeLevels?.length > 0) {
+        return props.coordinatedGradeLevels
+    }
+
     const unique = []
     const ids = new Set()
     props.sections.forEach(s => {
@@ -39,6 +45,10 @@ const gradeLevels = computed(() => {
         }
     })
     return unique.sort((a, b) => a.level - b.level)
+})
+
+const isGradeLevelLocked = computed(() => {
+    return props.isCoordinator && (gradeLevels.value?.length ?? 0) === 1 && Boolean(gradeLevelId.value)
 })
 
 const filteredSections = computed(() => {
@@ -110,19 +120,28 @@ watch(gradeLevelId, (newId, oldId) => {
         subjectId.value = ''
     }
     if (newId) {
-        router.get('/admin/council-adjustments', { grade_level_id: newId }, { preserveState: true, only: ['subjects'] })
+        router.get('/admin/council-adjustments', { grade_level_id: newId }, {
+            preserveState: true,
+            only: ['subjects'],
+            onStart: () => { isLoading.value = true },
+            onFinish: () => { isLoading.value = false },
+        })
     }
 })
 
 watch([sectionId, subjectId, lapseId], ([sec, sub, lap]) => {
     if (sec && sub && lap) {
-        isLoading.value = true
         router.get('/admin/council-adjustments', {
             grade_level_id: gradeLevelId.value,
             section_id: sec,
             subject_id: sub,
             lapse_id: lap
-        }, { preserveState: true, onSuccess: initAdjustments })
+        }, {
+            preserveState: true,
+            onStart: () => { isLoading.value = true },
+            onSuccess: initAdjustments,
+            onFinish: () => { isLoading.value = false },
+        })
     }
 })
 
@@ -243,13 +262,14 @@ const hasFilters = computed(() => sectionId.value && subjectId.value && lapseId.
                         <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Año</label>
                         <div class="relative">
                             <select v-model="gradeLevelId"
-                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none shadow-sm">
-                                <option value="">Año...</option>
+                                :disabled="isGradeLevelLocked || isLoading"
+                                class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none shadow-sm disabled:opacity-75 disabled:bg-slate-50 disabled:cursor-not-allowed">
+                                <option v-if="!isGradeLevelLocked" value="">Año...</option>
                                 <option v-for="g in gradeLevels" :key="g.id" :value="g.id">
                                     {{ g.name }}
                                 </option>
                             </select>
-                            <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" :class="showLapseWarning ? 'text-amber-400' : 'text-slate-300'"></i>
+                            <i class="fas absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" :class="[isGradeLevelLocked ? 'fa-lock' : 'fa-chevron-down', showLapseWarning ? 'text-amber-400' : 'text-slate-300']"></i>
                         </div>
                         <p v-if="showLapseWarning" class="absolute -bottom-5 left-1 text-[9.5px] font-black text-amber-500 flex items-center gap-1 animate-fade-in whitespace-nowrap uppercase tracking-widest">
                             <i class="fas fa-exclamation-triangle"></i> Editando lapso inactivo

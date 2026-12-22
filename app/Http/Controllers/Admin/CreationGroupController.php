@@ -12,7 +12,9 @@ use App\Models\GradeLevel;
 use App\Models\SchoolYear;
 use App\Models\Subject;
 use App\Models\User;
+use App\Traits\AuthorizesCoordinatedLevels;
 use App\Traits\LogsActivity;
+use App\Traits\ValidatesActiveSchoolYear;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -21,23 +23,41 @@ use Inertia\Inertia;
 
 class CreationGroupController extends Controller implements HasMiddleware
 {
-    use LogsActivity;
+    use LogsActivity, AuthorizesCoordinatedLevels, ValidatesActiveSchoolYear;
 
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:academic_load.view', only: ['index']),
-            new Middleware('permission:academic_load.manage|academic_load.assign', only: ['store', 'update', 'destroy', 'syncEnrollments']),
+            new Middleware('permission:creation_groups.view|creation_groups.manage|creation_groups.enroll|creation_groups.delete', only: ['index']),
+            new Middleware('permission:creation_groups.manage', only: ['store', 'update']),
+            new Middleware('permission:creation_groups.enroll', only: ['syncEnrollments']),
+            new Middleware('permission:creation_groups.delete', only: ['destroy']),
         ];
     }
 
     public function index(Request $request)
     {
-        $years = SchoolYear::orderByDesc('start_date')->get();
-        $schoolYearId = (int) $request->input('school_year_id', SchoolYear::active()->value('id') ?? 0);
-        $selectedYear = $schoolYearId ? SchoolYear::find($schoolYearId) : null;
+        $user = $request->user();
+        $isCoordinator = $user && $user->isYearCoordinatorOnly();
+        $activeYear = SchoolYear::active()->first();
 
-        $gradeLevels = GradeLevel::orderBy('order_num')->get(['id', 'name', 'order_num']);
+        if ($isCoordinator) {
+            $selectedYear = $activeYear;
+            $years = $activeYear ? collect([$activeYear]) : collect();
+        } else {
+            $years = SchoolYear::orderByDesc('start_date')->get();
+            $schoolYearId = (int) $request->input('school_year_id', $activeYear?->id ?? 0);
+            $selectedYear = $schoolYearId ? SchoolYear::find($schoolYearId) : null;
+        }
+
+        $coordinatedLevelIds = ($isCoordinator && $selectedYear)
+            ? $user->coordinatedGradeLevelIds((int) $selectedYear->id)
+            : [];
+
+        $gradeLevels = GradeLevel::query()
+            ->when($isCoordinator, fn ($q) => $q->whereIn('id', $coordinatedLevelIds))
+            ->orderBy('order_num')
+            ->get(['id', 'name', 'order_num']);
         $teachers = User::role('Docente')->where('is_active', true)->orderBy('name')->get(['id', 'name']);
 
         $groups = collect();
@@ -45,6 +65,7 @@ class CreationGroupController extends Controller implements HasMiddleware
 
         if ($selectedYear) {
             $groups = CreationGroup::where('school_year_id', $selectedYear->id)
+                ->when($isCoordinator, fn ($q) => $q->whereIn('grade_level_id', $coordinatedLevelIds))
                 ->with([
                     'gradeLevel:id,name,order_num',
                     'subject:id,name',
@@ -56,6 +77,7 @@ class CreationGroupController extends Controller implements HasMiddleware
 
             $yearEnrollments = Enrollment::where('school_year_id', $selectedYear->id)
                 ->whereNotIn('status', [EnrollmentStatus::WITHDRAWN])
+                ->when($isCoordinator, fn ($q) => $q->whereHas('section', fn ($sq) => $sq->whereIn('grade_level_id', $coordinatedLevelIds)))
                 ->with(['student:id,first_name,last_name,cedula', 'section:id,name,grade_level_id'])
                 ->get()
                 ->sortBy(fn (Enrollment $e) => sprintf('%s-%s', $e->section?->name ?? '', $e->student?->last_name ?? ''));
@@ -78,6 +100,7 @@ class CreationGroupController extends Controller implements HasMiddleware
         return Inertia::render('Admin/CreationGroups/Index', [
             'years'              => $years,
             'selectedYearId'     => $selectedYear?->id,
+            'isCoordinator'      => $isCoordinator,
             'gradeLevels'        => $gradeLevels,
             'teachers'           => $teachers,
             'groups'             => $groups,
@@ -95,6 +118,10 @@ class CreationGroupController extends Controller implements HasMiddleware
         ]);
 
         $schoolYear = SchoolYear::findOrFail($data['school_year_id']);
+        if ($errorResponse = $this->ensureSchoolYearEditable($schoolYear, $request)) {
+            return $errorResponse;
+        }
+        $this->authorizeCoordinatedGradeLevel($request->user(), (int) $data['grade_level_id'], (int) $schoolYear->id);
         $subject = $this->resolveCreationSubject($schoolYear, (int) $data['grade_level_id']);
 
         if (!$subject) {
@@ -125,6 +152,12 @@ class CreationGroupController extends Controller implements HasMiddleware
 
     public function update(Request $request, CreationGroup $creationGroup)
     {
+        $creationGroup->loadMissing('schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($creationGroup->schoolYear, $request)) {
+            return $errorResponse;
+        }
+        $this->authorizeCoordinatedGradeLevel($request->user(), (int) $creationGroup->grade_level_id, (int) $creationGroup->school_year_id);
+
         $data = $request->validate([
             'teacher_id' => ['nullable', 'integer', 'exists:users,id'],
             'name'       => ['required', 'string', 'max:120'],
@@ -150,8 +183,18 @@ class CreationGroupController extends Controller implements HasMiddleware
         return back()->with('success', 'Grupo de Creación actualizado.');
     }
 
-    public function destroy(CreationGroup $creationGroup)
+    public function destroy(Request $request, CreationGroup $creationGroup)
     {
+        $creationGroup->loadMissing('schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($creationGroup->schoolYear, $request)) {
+            return $errorResponse;
+        }
+        $this->authorizeCoordinatedGradeLevel($request->user(), (int) $creationGroup->grade_level_id, (int) $creationGroup->school_year_id);
+
+        if ($creationGroup->enrollments()->exists()) {
+            return back()->with('error', 'No se puede eliminar un grupo que tiene integrantes asignados. Retira los integrantes primero.');
+        }
+
         $name = $creationGroup->name;
         $creationGroup->delete();
 
@@ -162,6 +205,11 @@ class CreationGroupController extends Controller implements HasMiddleware
 
     public function syncEnrollments(Request $request, CreationGroup $creationGroup)
     {
+        $creationGroup->loadMissing('schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($creationGroup->schoolYear, $request)) {
+            return $errorResponse;
+        }
+        $this->authorizeCoordinatedGradeLevel($request->user(), (int) $creationGroup->grade_level_id, (int) $creationGroup->school_year_id);
         $data = $request->validate([
             'enrollment_ids'   => ['present', 'array'],
             'enrollment_ids.*' => ['integer', 'exists:enrollments,id'],

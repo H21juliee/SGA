@@ -10,6 +10,7 @@ const props = defineProps({
     allLapses: Array,
     dates: Array,
     enrollments: Array,
+    isSchoolYearEditable: { type: Boolean, default: true },
 })
 
 const selectedLapseId = ref(props.lapse.id)
@@ -83,6 +84,61 @@ const formatDate = (dateStr) => {
     const [year, month, day] = pureDate.split('-')
     return `${day}/${month}/${year}`
 }
+
+// Edición directa desde historial (solo con permiso attendance.unlock)
+const statusOptions = [
+    { value: 'present', initial: 'P', label: 'Presente', activeClass: 'bg-emerald-500 text-white border-emerald-600 shadow-sm' },
+    { value: 'absent', initial: 'A', label: 'Ausente', activeClass: 'bg-red-500 text-white border-red-600 shadow-sm' },
+    { value: 'late', initial: 'T', label: 'Tarde', activeClass: 'bg-amber-500 text-white border-amber-600 shadow-sm' },
+    { value: 'excused', initial: 'J', label: 'Justificado', activeClass: 'bg-blue-600 text-white border-blue-700 shadow-sm' },
+]
+
+const editingCell = ref(null)
+const editStatus = ref('present')
+const editNotes = ref('')
+const isSaving = ref(false)
+
+function openEditModal(row, date) {
+    const pureDate = date.substring(0, 10)
+    const current = row.attendance[pureDate]
+    editingCell.value = {
+        enrollmentId: row.id,
+        studentName: row.name,
+        cedula: row.cedula,
+        date: pureDate,
+    }
+    editStatus.value = current?.status || 'present'
+    editNotes.value = current?.notes || ''
+}
+
+function closeEditModal() {
+    if (isSaving.value) return
+    editingCell.value = null
+    editNotes.value = ''
+}
+
+function saveAdjustment() {
+    if (!editingCell.value || isSaving.value) return
+    isSaving.value = true
+
+    router.patch('/attendance/history-adjust', {
+        enrollment_id: editingCell.value.enrollmentId,
+        subject_id: props.subject.id,
+        lapse_id: props.lapse.id,
+        date: editingCell.value.date,
+        status: editStatus.value,
+        notes: editNotes.value.trim() || null,
+    }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingCell.value = null
+            editNotes.value = ''
+        },
+        onFinish: () => {
+            isSaving.value = false
+        },
+    })
+}
 </script>
 
 <template>
@@ -94,13 +150,13 @@ const formatDate = (dateStr) => {
             <!-- Header & Breadcrumbs -->
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div class="flex items-center gap-3">
-                    <Link href="/attendance"
+                    <Link :href="($can('attendance.coordinate') && !$can('attendance.view')) ? '/attendance/coordination' : '/attendance'"
                           class="w-9 h-9 rounded-xl bg-[var(--ui-bg-surface)] text-muted hover:text-inst flex items-center justify-center transition-all hover:-translate-x-1 border border-[var(--ui-border)]"
                           title="Volver a Asistencia">
                         <i class="fas fa-arrow-left text-xs"></i>
                     </Link>
                     <nav class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-wider text-muted">
-                        <Link href="/attendance" class="hover:text-inst transition-colors">Asistencia</Link>
+                        <Link :href="($can('attendance.coordinate') && !$can('attendance.view')) ? '/attendance/coordination' : '/attendance'" class="hover:text-inst transition-colors">Asistencia</Link>
                         <i class="fas fa-chevron-right text-[8px]"></i>
                         <span class="text-main">Historial de Matriz</span>
                     </nav>
@@ -138,6 +194,12 @@ const formatDate = (dateStr) => {
                     </div><!-- end flex row -->
             </div>
 
+            <!-- Historical Period Notice -->
+            <div v-if="!isSchoolYearEditable" class="flex items-center gap-3 p-3.5 rounded-2xl bg-[var(--status-warning-soft)] border border-[#FFC107]/30 text-xs font-semibold text-[var(--status-warning-text)]">
+                <i class="fas fa-lock"></i>
+                <span>Este período escolar está cerrado o es histórico. El historial se muestra en modo de solo lectura.</span>
+            </div>
+
             <!-- Matrix Table -->
             <div class="card-modern rounded-2xl overflow-hidden">
                 <div class="overflow-x-auto">
@@ -160,21 +222,39 @@ const formatDate = (dateStr) => {
                                     <p class="text-[11px] font-medium text-muted mt-0.5">{{ row.cedula }}</p>
                                 </td>
                                 <td v-for="date in dates" :key="date" class="px-1 py-2.5 text-center border-l border-[var(--ui-border-subtle)]">
-                                    <div 
-                                        v-if="row.attendance[date.substring(0, 10)]"
-                                        class="inline-flex items-center justify-center w-8 h-8 rounded-xl text-[11px] font-extrabold relative transition-all"
-                                        :class="getStatusColor(row.attendance[date.substring(0, 10)].status)"
-                                        :title="row.attendance[date.substring(0, 10)].notes || ''"
+                                    <button
+                                        v-if="$can('attendance.unlock') && isSchoolYearEditable"
+                                        type="button"
+                                        @click="openEditModal(row, date)"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-xl text-[11px] font-extrabold relative transition-all cursor-pointer hover:scale-110 hover:ring-2 hover:ring-[#003399]/40 dark:hover:ring-[#7BA8FF]/50"
+                                        :class="row.attendance[date.substring(0, 10)] ? getStatusColor(row.attendance[date.substring(0, 10)].status) : 'bg-slate-50 dark:bg-slate-800/40 text-muted border border-dashed border-[var(--ui-border)]'"
+                                        :title="row.attendance[date.substring(0, 10)]?.notes ? `${row.attendance[date.substring(0, 10)].notes} (Clic para editar)` : 'Clic para ajustar asistencia'"
                                     >
-                                        {{ getStatusInitial(row.attendance[date.substring(0, 10)].status) }}
-                                        
+                                        {{ row.attendance[date.substring(0, 10)] ? getStatusInitial(row.attendance[date.substring(0, 10)].status) : '-' }}
+
                                         <!-- Note Indicator -->
-                                        <div 
-                                            v-if="row.attendance[date.substring(0, 10)].notes" 
+                                        <span
+                                            v-if="row.attendance[date.substring(0, 10)]?.notes"
                                             class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#0044CC] rounded-full border-2 border-[var(--ui-bg-surface)]"
-                                        ></div>
-                                    </div>
-                                    <div v-else class="text-muted opacity-30 font-bold">-</div>
+                                        ></span>
+                                    </button>
+                                    <template v-else>
+                                        <div 
+                                            v-if="row.attendance[date.substring(0, 10)]"
+                                            class="inline-flex items-center justify-center w-8 h-8 rounded-xl text-[11px] font-extrabold relative transition-all"
+                                            :class="getStatusColor(row.attendance[date.substring(0, 10)].status)"
+                                            :title="row.attendance[date.substring(0, 10)].notes || ''"
+                                        >
+                                            {{ getStatusInitial(row.attendance[date.substring(0, 10)].status) }}
+                                            
+                                            <!-- Note Indicator -->
+                                            <div 
+                                                v-if="row.attendance[date.substring(0, 10)].notes" 
+                                                class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#0044CC] rounded-full border-2 border-[var(--ui-bg-surface)]"
+                                            ></div>
+                                        </div>
+                                        <div v-else class="text-muted opacity-30 font-bold">-</div>
+                                    </template>
                                 </td>
                                 <td class="px-5 py-3.5 text-center font-extrabold tabular-nums border-l border-[var(--ui-border)]" :class="row.totalAbsences > 3 ? 'text-[var(--status-danger)]' : 'text-muted'">
                                     {{ row.totalAbsences }}
@@ -237,6 +317,93 @@ const formatDate = (dateStr) => {
                 <div class="flex items-center gap-2.5">
                     <div class="w-7 h-7 rounded-lg bg-[var(--inst-primary-soft)] text-inst flex items-center justify-center text-[10px] font-bold">J</div>
                     <span class="text-[10px] font-bold text-muted uppercase tracking-wider">Justificado</span>
+                </div>
+                <div v-if="$can('attendance.unlock') && isSchoolYearEditable" class="flex items-center gap-2 text-[10px] font-bold text-inst uppercase tracking-wider border-l border-[var(--ui-border)] pl-5">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span>Haz clic en una celda para ajustar</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Ajuste de Asistencia -->
+        <div
+            v-if="editingCell"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+            @click.self="closeEditModal"
+        >
+            <div class="w-full max-w-md bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-2xl shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-[var(--ui-border)] flex items-center justify-between bg-[var(--ui-bg-subtle)]">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-main">Ajustar Asistencia</h3>
+                        <p class="text-[11px] font-semibold text-muted mt-0.5">{{ formatDate(editingCell.date) }} · {{ subject.name }}</p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closeEditModal"
+                        :disabled="isSaving"
+                        class="w-8 h-8 rounded-lg text-muted hover:text-main hover:bg-[var(--ui-bg-surface)] flex items-center justify-center transition-colors"
+                    >
+                        <i class="fas fa-times text-xs"></i>
+                    </button>
+                </div>
+
+                <div class="p-5 space-y-4">
+                    <div class="p-3 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border-subtle)]">
+                        <p class="text-xs font-extrabold text-main">{{ editingCell.studentName }}</p>
+                        <p class="text-[11px] font-medium text-muted mt-0.5">{{ editingCell.cedula }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2">Estado</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button
+                                v-for="opt in statusOptions"
+                                :key="opt.value"
+                                type="button"
+                                @click="editStatus = opt.value"
+                                class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer"
+                                :class="editStatus === opt.value
+                                    ? opt.activeClass
+                                    : 'bg-[var(--ui-bg-surface)] text-main border-[var(--ui-border)] hover:bg-[var(--ui-bg-subtle)]'"
+                            >
+                                <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-extrabold bg-black/10">
+                                    {{ opt.initial }}
+                                </span>
+                                <span>{{ opt.label }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">Observación (Opcional)</label>
+                        <textarea
+                            v-model="editNotes"
+                            rows="2"
+                            maxlength="255"
+                            placeholder="Motivo del ajuste o nota..."
+                            class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-medium focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all resize-none placeholder:text-muted"
+                        ></textarea>
+                    </div>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-[var(--ui-border)] bg-[var(--ui-bg-subtle)] flex items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="closeEditModal"
+                        :disabled="isSaving"
+                        class="px-4 py-2 rounded-xl text-xs font-bold text-muted hover:text-main hover:bg-[var(--ui-bg-surface)] transition-colors"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        type="button"
+                        @click="saveAdjustment"
+                        :disabled="isSaving"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-[#003399] hover:bg-[#002266] text-white transition-all flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                    >
+                        <i v-if="isSaving" class="fas fa-spinner fa-spin"></i>
+                        <span>{{ isSaving ? 'Guardando...' : 'Guardar Ajuste' }}</span>
+                    </button>
                 </div>
             </div>
         </div>

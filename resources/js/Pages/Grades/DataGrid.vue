@@ -10,7 +10,11 @@ const props = defineProps({
     lapse: Object,
     enrollments: Array,
     isCreationGroup: { type: Boolean, default: false },
+    canEditClosed: { type: Boolean, default: false },
+    canEditOwnLoad: { type: Boolean, default: true },
 })
+
+const canEditGrades = computed(() => Boolean((props.lapse?.is_open || props.canEditClosed) && props.canEditOwnLoad))
 
 const searchQuery = ref('')
 const sortOrder = ref('name')
@@ -117,7 +121,7 @@ function getIconColor(score) {
 }
 
 function incrementScore(row) {
-    if (!props.lapse.is_open) return
+    if (!canEditGrades.value) return
     let current = parseInt(row.score)
     if (isNaN(current)) current = 0
     if (current < 20) {
@@ -127,7 +131,7 @@ function incrementScore(row) {
 }
 
 function decrementScore(row) {
-    if (!props.lapse.is_open) return
+    if (!canEditGrades.value) return
     let current = parseInt(row.score)
     if (isNaN(current)) current = 0
     if (current > 1) {
@@ -137,12 +141,12 @@ function decrementScore(row) {
 }
 
 function onInput(row) {
-    if (!props.lapse.is_open) return
+    if (!canEditGrades.value) return
     triggerSave(row, false)
 }
 
 function onBlurOrChange(row) {
-    if (!props.lapse.is_open) return
+    if (!canEditGrades.value) return
     if (row.score !== null && row.score !== '') {
         let s = parseInt(row.score)
         if (!isNaN(s)) {
@@ -157,7 +161,7 @@ function onBlurOrChange(row) {
 }
 
 function triggerSave(row, immediate = false) {
-    if (!props.lapse.is_open) return
+    if (!canEditGrades.value) return
     
     // Clear individual timer for this specific row if exists
     if (debounceTimers[row.enrollment_id]) {
@@ -268,7 +272,7 @@ function saveToServer(row) {
                                     :class="lapse.is_open ? 'bg-[#28A745]' : 'bg-[#DC3545]'"
                                 ></div>
                                 <span class="text-xs font-bold uppercase tracking-wider">
-                                    {{ lapse.is_open ? 'Lapso Abierto' : 'Solo Lectura' }}
+                                    {{ !canEditOwnLoad ? 'Solo Supervisión' : (lapse.is_open ? 'Lapso Abierto' : (canEditClosed ? 'Cerrado (Edición Control)' : 'Solo Lectura')) }}
                                 </span>
                             </div>
                         </div>
@@ -294,12 +298,28 @@ function saveToServer(row) {
             </div>
 
             <!-- Lock Warning -->
-            <div v-if="!lapse.is_open" class="flex items-center gap-3.5 p-4 bg-[var(--status-warning-soft)] border border-[#FFC107]/30 rounded-2xl">
+            <div v-if="!canEditOwnLoad" class="flex items-center gap-3.5 p-4 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-2xl">
+                <div class="w-8 h-8 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-eye text-xs"></i>
+                </div>
+                <p class="text-xs font-semibold text-muted leading-relaxed">
+                    Modo supervisión (Coordinador de Año): esta materia está asignada a otro docente y se muestra en solo lectura.
+                </p>
+            </div>
+            <div v-else-if="!lapse.is_open && !canEditClosed" class="flex items-center gap-3.5 p-4 bg-[var(--status-warning-soft)] border border-[#FFC107]/30 rounded-2xl">
                 <div class="w-8 h-8 kpi-icon-warning rounded-xl flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-lock"></i>
                 </div>
                 <p class="text-xs font-semibold text-[var(--status-warning-text)] leading-relaxed">
                     Este lapso ha sido cerrado. Los cambios no están permitidos y la información se presenta en modo histórico.
+                </p>
+            </div>
+            <div v-else-if="!lapse.is_open && canEditClosed" class="flex items-center gap-3.5 p-4 bg-[var(--inst-primary-soft)] border border-[#003399]/20 rounded-2xl">
+                <div class="w-8 h-8 rounded-xl bg-[#003399] text-white flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-user-shield text-xs"></i>
+                </div>
+                <p class="text-xs font-semibold text-inst leading-relaxed">
+                    Este lapso está cerrado para docentes, pero tienes habilitada la edición como Control de Estudios (solo año escolar en curso). Cada ajuste quedará registrado en auditoría.
                 </p>
             </div>
 
@@ -367,7 +387,7 @@ function saveToServer(row) {
                         <!-- Decrement -->
                         <button 
                             @click="decrementScore(row)"
-                            :disabled="!lapse.is_open || !$can('grades.edit')"
+                            :disabled="!canEditGrades || !$can('grades.edit')"
                             class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                         >
                             <i class="fas fa-minus" :class="getIconColor(row.score)"></i>
@@ -381,7 +401,7 @@ function saveToServer(row) {
                                 @change="onBlurOrChange(row)"
                                 @blur="onBlurOrChange(row)"
                                 @keyup.enter="onBlurOrChange(row)"
-                                :disabled="!lapse.is_open || !$can('grades.edit')"
+                                :disabled="!canEditGrades || !$can('grades.edit')"
                                 type="number" 
                                 min="1" 
                                 max="20"
@@ -396,7 +416,7 @@ function saveToServer(row) {
                         <!-- Increment -->
                         <button 
                             @click="incrementScore(row)"
-                            :disabled="!lapse.is_open || !$can('grades.edit')"
+                            :disabled="!canEditGrades || !$can('grades.edit')"
                             class="w-10 h-10 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] flex items-center justify-center text-base transition-all group active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                         >
                             <i class="fas fa-plus" :class="getIconColor(row.score)"></i>

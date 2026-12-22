@@ -19,17 +19,27 @@ trait ValidatesTeacherLoad
      * @param int|string $subjectId
      * @return bool
      */
-    protected function authorizeLoad($sectionId, $subjectId): bool
+    protected function authorizeLoad($sectionId, $subjectId, bool $requireTeacherForWrite = false): bool
     {
         $user = Auth::user();
 
-        // Si no está autenticado, no pasa (aunque el middleware debería bloquearlo antes)
         if (!$user) {
             abort(403, 'No autorizado.');
         }
 
-        // Si es docente, debemos verificar su carga académica
-        if ($user->hasRole('Docente')) {
+        $canManageAll = $user->hasAnyRole([
+            'SuperAdmin',
+            'Administrador',
+            'Subdirector Académico',
+            'Coordinador de Evaluación y Control de Estudios',
+        ]);
+
+        if ($user->hasRole('Docente') && !$canManageAll) {
+            // En lectura, si también es Coordinador de Año, AuthorizeCoordinatedLevels valida su año.
+            if (!$requireTeacherForWrite && $user->isYearCoordinatorOnly()) {
+                return true;
+            }
+
             $hasAccess = AcademicLoad::where('teacher_id', $user->id)
                 ->where('section_id', $sectionId)
                 ->where('subject_id', $subjectId)
@@ -40,15 +50,13 @@ trait ValidatesTeacherLoad
             }
         }
 
-        // Si es Admin, SuperAdmin u otro rol, se asume que los middlewares
-        // (permission:grades.view, etc) ya hicieron su trabajo, así que lo dejamos pasar.
         return true;
     }
 
     /**
      * Verifica acceso por carga regular de sección o por pertenencia a un Grupo de Creación del docente.
      */
-    protected function authorizeEnrollmentLoad($enrollmentId, $subjectId, $sectionId): bool
+    protected function authorizeEnrollmentLoad($enrollmentId, $subjectId, $sectionId, bool $requireTeacherForWrite = false): bool
     {
         $user = Auth::user();
 
@@ -56,7 +64,18 @@ trait ValidatesTeacherLoad
             abort(403, 'No autorizado.');
         }
 
-        if ($user->hasRole('Docente')) {
+        $canManageAll = $user->hasAnyRole([
+            'SuperAdmin',
+            'Administrador',
+            'Subdirector Académico',
+            'Coordinador de Evaluación y Control de Estudios',
+        ]);
+
+        if ($user->hasRole('Docente') && !$canManageAll) {
+            if (!$requireTeacherForWrite && $user->isYearCoordinatorOnly()) {
+                return true;
+            }
+
             $hasRegular = AcademicLoad::where('teacher_id', $user->id)
                 ->where('section_id', $sectionId)
                 ->where('subject_id', $subjectId)

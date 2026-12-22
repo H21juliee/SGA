@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Actions\Grades\CalculateAverageAction;
 use App\Models\AcademicLoad;
 use App\Models\Enrollment;
+use App\Models\GradeLevel;
 use App\Models\RevisionGrade;
 use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Subject;
+use App\Traits\AuthorizesCoordinatedLevels;
 use App\Traits\LogsActivity;
 use App\Traits\ValidatesTeacherLoad;
 use Illuminate\Http\Request;
@@ -16,31 +18,43 @@ use Inertia\Inertia;
 
 class RevisionController extends Controller
 {
-    use LogsActivity, ValidatesTeacherLoad;
+    use LogsActivity, ValidatesTeacherLoad, AuthorizesCoordinatedLevels;
     /**
      * Muestra la pantalla principal de Revisiones con las cargas académicas.
      */
     public function index(Request $request, CalculateAverageAction $calcAverage)
     {
         $user = $request->user();
-        $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
+        $isCoordinator = $user->isYearCoordinatorOnly();
 
-        $selectedYearId = $request->input('school_year_id');
-
-        if ($selectedYearId) {
-            $selectedYear = SchoolYear::with('lapses')->findOrFail($selectedYearId);
-        } else {
+        if ($isCoordinator) {
             $selectedYear = SchoolYear::active()->with('lapses')->first();
+            $schoolYears = $selectedYear ? collect([$selectedYear]) : collect();
+        } else {
+            $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
+            $selectedYearId = $request->input('school_year_id');
+            $selectedYear = $selectedYearId
+                ? SchoolYear::with('lapses')->findOrFail($selectedYearId)
+                : SchoolYear::active()->with('lapses')->first();
         }
 
         if (!$selectedYear) {
             return Inertia::render('Revisions/Index', [
-                'loads' => [],
-                'activeYear' => null,
-                'schoolYears' => $schoolYears,
-                'allLapsesClosed' => false,
+                'loads'                  => [],
+                'activeYear'             => null,
+                'schoolYears'            => $schoolYears,
+                'allLapsesClosed'        => false,
+                'isCoordinator'          => $isCoordinator,
+                'coordinatedGradeLevels' => [],
             ]);
         }
+
+        $coordinatedLevelIds = $isCoordinator
+            ? $user->coordinatedGradeLevelIds((int) $selectedYear->id)
+            : [];
+        $coordinatedGradeLevels = ($isCoordinator && !empty($coordinatedLevelIds))
+            ? GradeLevel::whereIn('id', $coordinatedLevelIds)->orderBy('order_num')->get(['id', 'name', 'order_num'])
+            : collect();
 
         // Verificar que TODOS los lapsos estén cerrados para habilitar revisiones
         $allLapsesClosed = $selectedYear->lapses->isNotEmpty() && $selectedYear->lapses->every(fn($l) => !$l->is_open);
@@ -51,6 +65,8 @@ class RevisionController extends Controller
 
         if ($user->hasRole('Docente')) {
             $loadsQuery->where('teacher_id', $user->id);
+        } elseif ($isCoordinator) {
+            $loadsQuery->whereHas('section', fn ($q) => $q->whereIn('grade_level_id', $coordinatedLevelIds));
         }
 
         $allLoads = $loadsQuery->get();
@@ -85,10 +101,12 @@ class RevisionController extends Controller
         })->values();
 
         return Inertia::render('Revisions/Index', [
-            'loads' => $filteredLoads,
-            'activeYear' => $selectedYear,
-            'schoolYears' => $schoolYears,
-            'allLapsesClosed' => $allLapsesClosed,
+            'loads'                  => $filteredLoads,
+            'activeYear'             => $selectedYear,
+            'schoolYears'            => $schoolYears,
+            'allLapsesClosed'        => $allLapsesClosed,
+            'isCoordinator'          => $isCoordinator,
+            'coordinatedGradeLevels' => $coordinatedGradeLevels,
         ]);
     }
 
@@ -99,6 +117,7 @@ class RevisionController extends Controller
     public function datagrid(Request $request, Section $section, Subject $subject, CalculateAverageAction $calcAverage)
     {
         $this->authorizeLoad($section->id, $subject->id);
+        $this->authorizeCoordinatedSection($request->user(), $section);
 
         $enrollments = Enrollment::where('section_id', $section->id)
             ->where('school_year_id', $section->school_year_id)

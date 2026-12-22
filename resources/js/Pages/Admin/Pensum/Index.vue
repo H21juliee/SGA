@@ -7,6 +7,7 @@ import Swal from 'sweetalert2'
 const props = defineProps({
     plans: { type: Array, default: () => [] },
     activePlan: { type: Object, default: null },
+    isCoordinator: { type: Boolean, default: false },
     canDeletePlan: { type: Boolean, default: false },
     gradeLevels: { type: Array, default: () => [] },
 })
@@ -221,19 +222,23 @@ function deleteSubject(sub) {
                 <div class="flex flex-col sm:flex-row sm:items-end gap-3 shrink-0">
                     <div class="min-w-[230px]">
                         <label class="text-[10px] font-black text-muted uppercase tracking-wider ml-1">Consultar Plan</label>
-                        <select
-                            v-model="selectedPlanId"
-                            @change="changePlan"
-                            class="mt-1 w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-xs font-bold text-main outline-none cursor-pointer"
-                        >
-                            <option v-for="p in plans" :key="p.id" :value="p.id">
-                                {{ p.code }} — {{ p.name }} {{ p.is_active ? '(Activo)' : '(Histórico)' }}
-                            </option>
-                        </select>
+                        <div class="relative mt-1">
+                            <select
+                                v-model="selectedPlanId"
+                                @change="changePlan"
+                                :disabled="isCoordinator"
+                                class="w-full bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl pl-3.5 pr-9 py-2 text-xs font-bold text-main outline-none cursor-pointer appearance-none disabled:opacity-75 disabled:cursor-not-allowed"
+                            >
+                                <option v-for="p in plans" :key="p.id" :value="p.id">
+                                    {{ p.code }} — {{ p.name }} {{ p.is_active ? '(Activo)' : '(Histórico)' }}
+                                </option>
+                            </select>
+                            <i class="fas absolute right-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-chevron-down'"></i>
+                        </div>
                     </div>
 
                     <button
-                        v-if="$can('subjects.manage') && activePlan"
+                        v-if="$can('pensum.manage') && activePlan"
                         type="button"
                         @click="openEditPlan"
                         class="px-4 py-2.5 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] text-xs font-black text-main uppercase tracking-wider cursor-pointer hover:border-[#003399]/50 flex items-center justify-center gap-2"
@@ -243,7 +248,7 @@ function deleteSubject(sub) {
                     </button>
 
                     <button
-                        v-if="$can('subjects.manage') && activePlan && canDeletePlan"
+                        v-if="$can('pensum.manage') && activePlan && canDeletePlan"
                         type="button"
                         @click="deletePlan"
                         class="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-black text-rose-700 uppercase tracking-wider cursor-pointer hover:bg-rose-100 flex items-center justify-center gap-2"
@@ -254,7 +259,7 @@ function deleteSubject(sub) {
                     </button>
 
                     <button
-                        v-if="$can('subjects.manage')"
+                        v-if="$can('pensum.manage')"
                         type="button"
                         @click="openCreatePlan"
                         class="px-4 py-2.5 rounded-xl btn-inst text-xs font-black uppercase tracking-wider cursor-pointer flex items-center justify-center gap-2"

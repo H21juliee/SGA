@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { router, useForm, usePage, Link } from '@inertiajs/vue3'
 import AppLayout from '@/Components/Layout/AppLayout.vue'
 import Modal from '@/Components/UI/Modal.vue'
@@ -283,6 +283,7 @@ const form = useForm({
 })
 
 const hasTeacherRoleSelected = computed(() => form.roles.includes('Docente'))
+const hasYearCoordinatorRoleSelected = computed(() => form.roles.includes('Coordinador de Año'))
 
 function resetUserForm() {
     form.first_name = ''
@@ -313,8 +314,8 @@ function openEditModal(user) {
     resetUserForm()
 
     const fallback = splitFullNameFallback(user.name)
-    form.first_name = user.first_name || fallback.first
-    form.last_name = user.last_name || fallback.last
+    form.first_name = (user.first_name || fallback.first).toUpperCase()
+    form.last_name = (user.last_name || fallback.last).toUpperCase()
     form.email = user.email
     form.cedula = user.cedula || ''
     parseExistingCedula(user.cedula)
@@ -367,12 +368,28 @@ function validateClientForm() {
     return valid
 }
 
+function scrollToFirstFormError() {
+    nextTick(() => {
+        const container = document.getElementById('user-form-modal')
+        if (!container) return
+        const errorEl = container.querySelector('[data-form-error], p.text-rose-500')
+        if (errorEl) {
+            errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+    })
+}
+
 function submit() {
     syncCedulaField()
-    if (!validateClientForm()) return
+    if (!validateClientForm()) {
+        scrollToFirstFormError()
+        return
+    }
 
     if (isEditing.value) {
         form.put(`/admin/users/${targetUser.value.id}`, {
+            preserveScroll: true,
+            onError: () => scrollToFirstFormError(),
             onSuccess: () => {
                 showModal.value = false
                 resetUserForm()
@@ -380,6 +397,8 @@ function submit() {
         })
     } else {
         form.post('/admin/users', {
+            preserveScroll: true,
+            onError: () => scrollToFirstFormError(),
             onSuccess: () => {
                 showModal.value = false
                 resetUserForm()
@@ -754,7 +773,7 @@ function transferSuperAdmin(user) {
 
         <!-- Create/Edit Modal -->
         <Modal :show="showModal" @close="showModal = false" maxWidth="lg">
-            <div class="p-8">
+            <div id="user-form-modal" class="p-8">
                 <div class="flex items-center gap-4 mb-8">
                     <div class="w-12 h-12 rounded-2xl bg-primary-50 text-primary-500 flex items-center justify-center text-xl shadow-sm">
                         <i class="fas" :class="isEditing ? 'fa-user-edit' : 'fa-user-plus'"></i>
@@ -780,10 +799,10 @@ function transferSuperAdmin(user) {
                             <input
                                 v-model="form.first_name"
                                 @keydown="allowOnlyNameKey"
-                                @input="form.clearErrors('first_name')"
+                                @input="form.first_name = ($event.target.value || '').toUpperCase(); form.clearErrors('first_name')"
                                 type="text"
-                                placeholder="Ej: Juan Carlos"
-                                class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
+                                placeholder="Ej: JUAN CARLOS"
+                                class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold uppercase focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
                                 :class="form.errors.first_name ? 'border-rose-300 focus:border-rose-400' : 'border-slate-200 focus:border-primary-400'"
                             >
                             <p v-if="form.errors.first_name" class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.first_name }}</p>
@@ -797,10 +816,10 @@ function transferSuperAdmin(user) {
                             <input
                                 v-model="form.last_name"
                                 @keydown="allowOnlyNameKey"
-                                @input="form.clearErrors('last_name')"
+                                @input="form.last_name = ($event.target.value || '').toUpperCase(); form.clearErrors('last_name')"
                                 type="text"
-                                placeholder="Ej: Pérez Rodríguez"
-                                class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
+                                placeholder="Ej: PÉREZ RODRÍGUEZ"
+                                class="w-full bg-slate-50 border-2 rounded-2xl px-4 py-3 text-slate-700 text-sm font-bold uppercase focus:bg-white focus:ring-0 outline-none transition-all shadow-sm"
                                 :class="form.errors.last_name ? 'border-rose-300 focus:border-rose-400' : 'border-slate-200 focus:border-primary-400'"
                             >
                             <p v-if="form.errors.last_name" class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.last_name }}</p>
@@ -901,7 +920,7 @@ function transferSuperAdmin(user) {
                                     <span class="text-sm font-bold text-slate-700 group-hover:text-primary-700 transition-colors">{{ role.name }}</span>
                                 </label>
                             </div>
-                            <p v-if="form.errors.roles" class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.roles }}</p>
+                            <p v-if="form.errors.roles" data-form-error class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.roles }}</p>
                         </div>
 
                         <!-- Años Académicos Permitidos (solo si tiene rol Docente) -->
@@ -925,6 +944,14 @@ function transferSuperAdmin(user) {
                                 </label>
                             </div>
                             <p v-if="form.errors.teacher_grade_level_ids" class="text-xs font-bold text-rose-500 ml-1">{{ form.errors.teacher_grade_level_ids }}</p>
+                        </div>
+
+                        <!-- Aviso de Asignación de Año (solo si tiene rol Coordinador de Año) -->
+                        <div v-if="hasYearCoordinatorRoleSelected" class="md:col-span-2 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3">
+                            <i class="fas fa-info-circle text-amber-600 mt-0.5"></i>
+                            <p class="text-xs text-amber-900 font-medium leading-relaxed">
+                                Recuerda que, luego de guardar este usuario, debes asignar el <strong>año académico que coordinará</strong> en el módulo de <strong>Planificación → Años y Secciones</strong> dentro del período escolar activo. Mientras no tenga un año asignado, el usuario no podrá operar en el sistema.
+                            </p>
                         </div>
 
                         <!-- Aviso de Contraseña Temporal Automática (Opción A) -->

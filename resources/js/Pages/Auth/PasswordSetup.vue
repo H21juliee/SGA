@@ -17,6 +17,8 @@ const form = useForm({
 })
 
 const step = ref(1) // 1 = password, 2 = security questions
+const showPassword = ref(false)
+const showPasswordConfirmation = ref(false)
 
 function goToStep2() {
     if (!form.password || !form.password_confirmation) return
@@ -97,10 +99,15 @@ function submit() {
                         <div class="space-y-1.5">
                             <label class="text-[11px] font-bold text-muted uppercase tracking-wider ml-1">Nueva Contraseña</label>
                             <div class="relative group">
-                                <input v-model="form.password" type="password" required
-                                       class="w-full pl-11 pr-4 py-3.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl text-main text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all placeholder:text-muted/60"
+                                <input v-model="form.password" :type="showPassword ? 'text' : 'password'" required
+                                       class="w-full pl-11 pr-11 py-3.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl text-main text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all placeholder:text-muted/60"
                                        placeholder="Escribe tu nueva contraseña">
                                 <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-inst transition-colors"></i>
+                                <button type="button" @click="showPassword = !showPassword"
+                                        class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-inst transition-colors p-1 cursor-pointer"
+                                        :title="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                                    <i class="fas" :class="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                </button>
                             </div>
                             <p v-if="form.errors.password" class="text-xs text-[var(--status-danger)] font-bold mt-1 ml-1">{{ form.errors.password }}</p>
                         </div>
@@ -108,10 +115,15 @@ function submit() {
                         <div class="space-y-1.5">
                             <label class="text-[11px] font-bold text-muted uppercase tracking-wider ml-1">Confirmar Contraseña</label>
                             <div class="relative group">
-                                <input v-model="form.password_confirmation" type="password" required
-                                       class="w-full pl-11 pr-4 py-3.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl text-main text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all placeholder:text-muted/60"
+                                <input v-model="form.password_confirmation" :type="showPasswordConfirmation ? 'text' : 'password'" required
+                                       class="w-full pl-11 pr-11 py-3.5 bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] rounded-xl text-main text-sm font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:bg-[var(--ui-bg-surface)] focus:ring-0 outline-none transition-all placeholder:text-muted/60"
                                        placeholder="Repite tu contraseña">
                                 <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-inst transition-colors"></i>
+                                <button type="button" @click="showPasswordConfirmation = !showPasswordConfirmation"
+                                        class="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-inst transition-colors p-1 cursor-pointer"
+                                        :title="showPasswordConfirmation ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                                    <i class="fas" :class="showPasswordConfirmation ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                </button>
                             </div>
                             <p v-if="form.errors.password_confirmation" class="text-xs text-[var(--status-danger)] font-bold mt-1 ml-1">{{ form.errors.password_confirmation }}</p>
                         </div>

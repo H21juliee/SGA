@@ -28,16 +28,22 @@ class ReportController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user && $user->hasAnyPermission(['reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines', 'reports.generate']),
+            $user && $user->hasAnyPermission(['reports.boletines', 'reports.sabanas', 'reports.students_list']),
             403
         );
 
-        $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
-        $selectedYearId = $request->input('school_year_id') 
-            ?? SchoolYear::active()->value('id') 
-            ?? $schoolYears->first()?->id;
+        $isYearCoord = $user->isYearCoordinatorOnly();
+        if ($isYearCoord) {
+            $selectedYear = SchoolYear::active()->with('lapses')->first();
+            $schoolYears = $selectedYear ? collect([$selectedYear]) : collect();
+        } else {
+            $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
+            $selectedYearId = $request->input('school_year_id')
+                ?? SchoolYear::active()->value('id')
+                ?? $schoolYears->first()?->id;
+            $selectedYear = $selectedYearId ? SchoolYear::with('lapses')->find($selectedYearId) : null;
+        }
 
-        $selectedYear = $selectedYearId ? SchoolYear::with('lapses')->find($selectedYearId) : null;
         $gradeLevelId = $request->input('grade_level_id');
         $sectionId = $request->input('section_id');
 
@@ -46,7 +52,6 @@ class ReportController extends Controller
         $levels = [];
 
         if ($selectedYear) {
-            $isYearCoord = $user->isYearCoordinatorOnly();
             $allowedGradeIds = $isYearCoord
                 ? $user->coordinatedGradeLevelIds((int) $selectedYear->id)
                 : null;
@@ -89,6 +94,7 @@ class ReportController extends Controller
             'schoolYears' => $schoolYears,
             'selectedYear' => $selectedYear,
             'activeYear' => $selectedYear,
+            'isCoordinator' => $isYearCoord,
             'levels' => $levels,
             'enrollments' => $enrollments,
             'filters' => [
@@ -104,7 +110,7 @@ class ReportController extends Controller
      */
     public function printStudents(Request $request, $yearId, $sectionId)
     {
-        abort_unless($request->user()?->hasAnyPermission(['reports.students_list', 'reports.generate']), 403);
+        abort_unless($request->user()?->can('reports.students_list'), 403);
 
         $year = SchoolYear::with('studyPlan')->findOrFail($yearId);
         $section = Section::with('gradeLevel')->findOrFail($sectionId);
@@ -147,7 +153,7 @@ class ReportController extends Controller
     
     public function printSabana(Request $request, $sectionId, $lapseId)
     {
-        abort_unless($request->user()?->hasAnyPermission(['reports.sabanas', 'reports.generate']), 403);
+        abort_unless($request->user()?->can('reports.sabanas'), 403);
 
         $section = Section::with('gradeLevel.subjects', 'schoolYear.lapses')->findOrFail($sectionId);
         $this->authorizeCoordinatorSection($request, $section);

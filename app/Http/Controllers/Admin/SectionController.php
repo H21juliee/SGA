@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\EnrollmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\GradeLevel;
 use App\Models\GradeLevelCoordinator;
@@ -9,12 +10,13 @@ use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\User;
 use App\Traits\LogsActivity;
+use App\Traits\ValidatesActiveSchoolYear;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class SectionController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
 {
-    use LogsActivity;
+    use LogsActivity, ValidatesActiveSchoolYear;
     public static function middleware(): array
     {
         return [
@@ -25,12 +27,18 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
     public function index(Request $request)
     {
         $activeYear = SchoolYear::active()->first();
-        $schoolYearId = $request->input('school_year_id', $activeYear?->id);
-        $gradeLevelId = $request->input('grade_level_id');
-        
-        $years = SchoolYear::orderByDesc('start_date')->get();
         $user = $request->user();
         $isCoordinator = $user && $user->isYearCoordinatorOnly();
+
+        $schoolYearId = $isCoordinator
+            ? $activeYear?->id
+            : $request->input('school_year_id', $activeYear?->id);
+
+        $gradeLevelId = $request->input('grade_level_id');
+
+        $years = $isCoordinator
+            ? ($activeYear ? collect([$activeYear]) : collect())
+            : SchoolYear::orderByDesc('start_date')->get();
         $coordinatedLevelIds = [];
 
         if ($isCoordinator) {
@@ -57,7 +65,7 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
 
         $teachers = User::where('is_active', true)
             ->whereHas('roles', function ($q) {
-                $q->whereIn('name', ['Coordinador de Año', 'Docente', 'Administrador', 'SuperAdmin']);
+                $q->where('name', 'Coordinador de Año');
             })
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
@@ -74,7 +82,14 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
                 $query->where('grade_level_id', $gradeLevelId);
             }
             
-            $sections = $query->withCount(['enrollments', 'academicLoads'])->orderBy('grade_level_id')->orderBy('name')->get();
+            $sections = $query->withCount([
+                'enrollments' => fn ($q) => $q->where('status', '!=', EnrollmentStatus::WITHDRAWN->value),
+                'enrollments as male_enrollments_count' => fn ($q) => $q->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                    ->whereHas('student', fn ($sq) => $sq->where('gender', 'M')),
+                'enrollments as female_enrollments_count' => fn ($q) => $q->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                    ->whereHas('student', fn ($sq) => $sq->where('gender', 'F')),
+                'academicLoads',
+            ])->orderBy('grade_level_id')->orderBy('name')->get();
         }
 
         return Inertia::render('Admin/Sections/Index', [
@@ -100,6 +115,11 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
             'capacity' => 'required|integer|min:1|max:100',
         ]);
 
+        $schoolYear = SchoolYear::findOrFail($validated['school_year_id']);
+        if ($errorResponse = $this->ensureSchoolYearEditable($schoolYear, $request)) {
+            return $errorResponse;
+        }
+
         $section = Section::create($validated);
 
         $this->auditLog('secciones', 'created', "Creó la sección {$section->name}", $section);
@@ -109,6 +129,11 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
 
     public function update(Request $request, Section $section)
     {
+        $section->loadMissing('schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($section->schoolYear, $request)) {
+            return $errorResponse;
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:5',
             'capacity' => 'required|integer|min:1|max:100',
@@ -123,8 +148,13 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
         return back()->with('success', 'Sección actualizada.');
     }
 
-    public function destroy(Section $section)
+    public function destroy(Request $request, Section $section)
     {
+        $section->loadMissing('schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($section->schoolYear, $request)) {
+            return $errorResponse;
+        }
+
         if ($section->enrollments()->exists() || $section->academicLoads()->exists()) {
             return back()->with('error', 'No se puede eliminar la sección porque tiene estudiantes inscritos o carga asignada.');
         }
@@ -145,6 +175,10 @@ class SectionController extends Controller implements \Illuminate\Routing\Contro
         ]);
 
         $schoolYearId = (int) $validated['school_year_id'];
+        $schoolYear = SchoolYear::findOrFail($schoolYearId);
+        if ($errorResponse = $this->ensureSchoolYearEditable($schoolYear, $request)) {
+            return $errorResponse;
+        }
         $userId = !empty($validated['user_id']) ? (int) $validated['user_id'] : null;
 
         if ($userId === null) {

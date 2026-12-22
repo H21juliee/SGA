@@ -11,7 +11,9 @@ use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Student;
 use App\Services\Enrollments\AutoEnrollStudentsService;
+use App\Traits\AuthorizesCoordinatedLevels;
 use App\Traits\LogsActivity;
+use App\Traits\ValidatesActiveSchoolYear;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,13 +21,12 @@ use Inertia\Inertia;
 
 class EnrollmentController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
 {
-    use LogsActivity;
+    use LogsActivity, AuthorizesCoordinatedLevels, ValidatesActiveSchoolYear;
     public static function middleware(): array
     {
         return [
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.view', only: ['index', 'show']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.create', only: ['store', 'autoPreview', 'autoCommit']),
-        new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.edit', only: ['update']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.delete', only: ['destroy']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.update_status', only: ['updateStatus']),
         new \Illuminate\Routing\Controllers\Middleware('permission:enrollments.transfer', only: ['transfer']),
@@ -57,6 +58,17 @@ class EnrollmentController extends Controller implements \Illuminate\Routing\Con
         }
 
         $sectionId = $request->input('section_id');
+        if ($isCoordinator && $sectionId) {
+            $isAllowedSection = $activeYear && Section::where('id', $sectionId)
+                ->where('school_year_id', $activeYear->id)
+                ->whereIn('grade_level_id', $coordinatedGradeLevelIds)
+                ->exists();
+
+            if (!$isAllowedSection) {
+                $sectionId = null;
+            }
+        }
+
         $sections = [];
         $enrollments = [];
         $availableStudents = [];
@@ -319,13 +331,20 @@ class EnrollmentController extends Controller implements \Illuminate\Routing\Con
         return response()->json(['student' => $student->fresh()->load('guardian')]);
     }
 
-    public function destroy(Enrollment $enrollment)
+    public function destroy(Request $request, Enrollment $enrollment)
     {
+        $enrollment->load('student', 'section.schoolYear', 'schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($enrollment->schoolYear ?? $enrollment->section?->schoolYear, $request)) {
+            return $errorResponse;
+        }
+
         if ($enrollment->grades()->exists() || $enrollment->attendances()->exists()) {
             return back()->with('error', 'No se puede eliminar la inscripción porque el estudiante ya tiene notas o asistencia registrada. Modifica su estado a Retirado.');
         }
 
-        $enrollment->load('student');
+        if ($enrollment->section) {
+            $this->authorizeCoordinatedSection($request->user(), $enrollment->section);
+        }
         $enrollment->delete();
 
         $this->auditLog('inscripciones', 'deleted',
@@ -338,12 +357,19 @@ class EnrollmentController extends Controller implements \Illuminate\Routing\Con
 
     public function updateStatus(Request $request, Enrollment $enrollment)
     {
+        $enrollment->load('student', 'section.schoolYear', 'schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($enrollment->schoolYear ?? $enrollment->section?->schoolYear, $request)) {
+            return $errorResponse;
+        }
+
         $validated = $request->validate([
             'status' => ['required', \Illuminate\Validation\Rule::enum(EnrollmentStatus::class)],
         ]);
 
         $oldStatus = $enrollment->status->value;
-        $enrollment->load('student');
+        if ($enrollment->section) {
+            $this->authorizeCoordinatedSection($request->user(), $enrollment->section);
+        }
         $enrollment->update(['status' => $validated['status']]);
 
         $this->auditLog('inscripciones', 'updated',
@@ -357,11 +383,20 @@ class EnrollmentController extends Controller implements \Illuminate\Routing\Con
 
     public function transfer(Request $request, Enrollment $enrollment)
     {
+        $enrollment->load('section.schoolYear', 'schoolYear');
+        if ($errorResponse = $this->ensureSchoolYearEditable($enrollment->schoolYear ?? $enrollment->section?->schoolYear, $request)) {
+            return $errorResponse;
+        }
+
         $validated = $request->validate([
             'section_id' => 'required|exists:sections,id',
         ]);
 
         $newSection = Section::findOrFail($validated['section_id']);
+        if ($enrollment->section) {
+            $this->authorizeCoordinatedSection($request->user(), $enrollment->section);
+        }
+        $this->authorizeCoordinatedSection($request->user(), $newSection);
 
         if ($newSection->school_year_id !== $enrollment->school_year_id) {
             return back()->with('error', 'La nueva sección debe pertenecer al mismo año escolar.');

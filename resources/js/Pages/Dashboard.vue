@@ -13,9 +13,9 @@
             </div>
 
             <!-- ============================================================= -->
-            <!-- 1. BLOQUE SUPERADMIN / ADMINISTRADOR                          -->
+            <!-- 1. BLOQUE SUPERADMIN / ADMINISTRADOR / COORDINADOR DE AÑO      -->
             <!-- ============================================================= -->
-            <template v-if="isAdminOrSuperAdmin">
+            <template v-if="isAdminOrSuperAdmin || isCoordinatorOnly">
                 <!-- Tarjetas KPI Compactas -->
                 <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                     <div
@@ -75,8 +75,12 @@
                                     </svg>
                                 </div>
                                 <div class="min-w-0">
-                                    <h3 class="text-sm font-bold text-main truncate">Progreso Global de Calificaciones</h3>
-                                    <p class="text-xs text-muted truncate">Avance de carga de notas en el año escolar</p>
+                                    <h3 class="text-sm font-bold text-main truncate">
+                                        {{ isCoordinatorOnly ? 'Progreso de Calificaciones del Año' : 'Progreso Global de Calificaciones' }}
+                                    </h3>
+                                    <p class="text-xs text-muted truncate">
+                                        {{ isCoordinatorOnly && stats.coordinated_levels_label ? `Avance de carga en ${stats.coordinated_levels_label}` : 'Avance de carga de notas en el año escolar' }}
+                                    </p>
                                 </div>
                             </div>
                             <Link
@@ -147,8 +151,9 @@
                                     </div>
                                 </div>
                                 <Link
-                                    href="/attendance"
-                                    title="Ir a Asistencia"
+                                    v-if="can('attendance.coordinate') || can('attendance.view')"
+                                    :href="can('attendance.coordinate') ? '/attendance/coordination' : '/attendance'"
+                                    :title="can('attendance.coordinate') ? 'Ir a Control de Asistencia' : 'Ir a Asistencia'"
                                     class="p-1.5 rounded-lg text-inst hover:bg-[var(--inst-primary-soft)] transition shrink-0"
                                 >
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -204,8 +209,11 @@
                                 <p class="text-xs font-medium text-muted max-w-[210px] mb-2.5">
                                     No se ha registrado asistencia en el sistema el día de hoy.
                                 </p>
-                                <Link href="/attendance" class="text-xs font-semibold text-inst hover:underline">
+                                <Link v-if="can('attendance.manage')" href="/attendance" class="text-xs font-semibold text-inst hover:underline">
                                     Registrar asistencia →
+                                </Link>
+                                <Link v-else-if="can('attendance.coordinate')" href="/attendance/coordination" class="text-xs font-semibold text-inst hover:underline">
+                                    Ver control de asistencia →
                                 </Link>
                             </div>
                         </div>
@@ -221,7 +229,7 @@
                 </div>
 
                 <!-- Actividad Reciente del Sistema -->
-                <div class="card-modern rounded-2xl p-5">
+                <div v-if="isAdminOrSuperAdmin" class="card-modern rounded-2xl p-5">
                     <div class="flex items-center justify-between gap-3 mb-4">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
@@ -307,19 +315,21 @@
                     </div>
                 </div>
 
-                <!-- Mis Secciones y Asignaturas -->
-                <div class="card-modern rounded-2xl p-5">
-                    <div class="flex items-center gap-3 mb-5">
-                        <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
-                            <i class="fas fa-chalkboard-teacher text-sm"></i>
+                <!-- Secciones/Asignaturas + Asistencia de Hoy (Docente) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Mis Secciones y Asignaturas (2 cols) -->
+                    <div class="lg:col-span-2 card-modern rounded-2xl p-5">
+                        <div class="flex items-center gap-3 mb-5">
+                            <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
+                                <i class="fas fa-chalkboard-teacher text-sm"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-main">Mis Secciones y Asignaturas</h3>
+                                <p class="text-xs text-muted">Estado de carga de notas y asistencia de hoy</p>
+                            </div>
                         </div>
-                        <div>
-                            <h3 class="text-sm font-bold text-main">Mis Secciones y Asignaturas</h3>
-                            <p class="text-xs text-muted">Estado de carga de notas en el lapso actual</p>
-                        </div>
-                    </div>
 
-                    <div v-if="teacherLoads && teacherLoads.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div v-if="teacherLoads && teacherLoads.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div
                             v-for="load in teacherLoads"
                             :key="load.id"
@@ -357,6 +367,21 @@
                                         ></div>
                                     </div>
                                 </div>
+
+                                <!-- Estado de Asistencia de Hoy -->
+                                <div class="mt-3 pt-2.5 border-t border-[var(--ui-border-subtle)] flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-semibold text-muted">Asistencia Hoy:</span>
+                                    <div v-if="load.attendance_today?.loaded" class="flex items-center gap-1 text-[10px] font-extrabold tabular-nums">
+                                        <span class="px-1.5 py-0.5 rounded bg-[var(--status-success-soft)] text-[var(--status-success-text)]">{{ load.attendance_today.present }} P</span>
+                                        <span v-if="load.attendance_today.absent > 0" class="px-1.5 py-0.5 rounded bg-[var(--status-danger-soft)] text-[var(--status-danger)]">{{ load.attendance_today.absent }} A</span>
+                                        <span v-if="load.attendance_today.late > 0" class="px-1.5 py-0.5 rounded bg-[var(--status-warning-soft)] text-[var(--status-warning-text)]">{{ load.attendance_today.late }} T</span>
+                                        <span v-if="load.attendance_today.excused > 0" class="px-1.5 py-0.5 rounded bg-[var(--inst-primary-soft)] text-inst">{{ load.attendance_today.excused }} J</span>
+                                        <i v-if="load.attendance_today.locked" class="fas fa-lock text-[var(--status-success-text)] ml-0.5" title="Pase finalizado"></i>
+                                    </div>
+                                    <span v-else class="px-2 py-0.5 rounded-md bg-[var(--status-warning-soft)] text-[var(--status-warning-text)] text-[10px] font-bold uppercase">
+                                        Pendiente
+                                    </span>
+                                </div>
                             </div>
 
                             <div class="mt-4 pt-3 border-t border-[var(--ui-border-subtle)] flex items-center gap-2">
@@ -386,6 +411,93 @@
                         No tienes asignaturas asignadas en el año escolar activo.
                     </div>
                 </div>
+
+                <!-- Asistencia de Hoy (Mis Materias, 1 col) -->
+                <div class="card-modern rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl kpi-icon-primary flex items-center justify-center shrink-0">
+                                    <i class="fas fa-clipboard-check text-sm"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-bold text-main truncate">Asistencia de Hoy</h3>
+                                    <p class="text-xs text-muted truncate">Resumen de mis materias</p>
+                                </div>
+                            </div>
+                            <Link
+                                v-if="can('attendance.view')"
+                                href="/attendance"
+                                title="Ir a Pase de Lista"
+                                class="p-1.5 rounded-lg text-inst hover:bg-[var(--inst-primary-soft)] transition shrink-0"
+                            >
+                                <i class="fas fa-external-link-alt text-xs"></i>
+                            </Link>
+                        </div>
+
+                        <div v-if="todayAttendance.total > 0" class="space-y-2.5">
+                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--status-success-soft)] border border-[#28A745]/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-[#28A745]"></span>
+                                    <span class="text-xs font-bold text-[var(--status-success-text)]">Presentes</span>
+                                </div>
+                                <span class="text-sm font-extrabold tabular-nums text-[var(--status-success-text)]">{{ todayAttendance.present }}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--status-danger-soft)] border border-[#DC3545]/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-[#DC3545]"></span>
+                                    <span class="text-xs font-bold text-[var(--status-danger)]">Ausentes</span>
+                                </div>
+                                <span class="text-sm font-extrabold tabular-nums text-[var(--status-danger)]">{{ todayAttendance.absent }}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--status-warning-soft)] border border-[#FFC107]/25">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-[#FFC107]"></span>
+                                    <span class="text-xs font-bold text-[var(--status-warning-text)]">Retardos</span>
+                                </div>
+                                <span class="text-sm font-extrabold tabular-nums text-[var(--status-warning-text)]">{{ todayAttendance.late }}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--inst-primary-soft)] border border-[#003399]/15 dark:border-[#7BA8FF]/20">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-[#0044CC] dark:bg-[#7BA8FF]"></span>
+                                    <span class="text-xs font-bold text-inst">Justificados</span>
+                                </div>
+                                <span class="text-sm font-extrabold tabular-nums text-inst">{{ todayAttendance.excused }}</span>
+                            </div>
+                        </div>
+
+                        <div
+                            v-else
+                            class="flex-1 rounded-xl border border-dashed border-[var(--ui-border)] bg-[var(--ui-bg-subtle)]/60 flex flex-col items-center justify-center text-center p-5 min-h-[180px]"
+                        >
+                            <div class="w-10 h-10 rounded-xl bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] text-muted flex items-center justify-center mb-2.5">
+                                <i class="fas fa-calendar-day text-sm"></i>
+                            </div>
+                            <p class="text-xs font-medium text-muted max-w-[210px] mb-2.5">
+                                No has registrado asistencia en tus materias el día de hoy.
+                            </p>
+                            <Link
+                                v-if="can('attendance.view')"
+                                href="/attendance"
+                                class="text-xs font-bold text-inst hover:underline"
+                            >
+                                Ir a Pase de Lista &rarr;
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="todayAttendance.total > 0"
+                        class="mt-4 pt-3 border-t border-[var(--ui-border-subtle)] flex items-center justify-between text-xs"
+                    >
+                        <span class="text-muted font-medium">Total registros hoy</span>
+                        <span class="text-main font-extrabold text-sm tabular-nums">{{ todayAttendance.total }}</span>
+                    </div>
+                </div>
+            </div>
             </template>
 
             <!-- ============================================================= -->
@@ -472,6 +584,17 @@
                     </Link>
 
                     <Link
+                        v-if="can('attendance.coordinate')"
+                        href="/attendance/coordination"
+                        class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
+                    >
+                        <div class="w-10 h-10 rounded-xl kpi-icon-warning flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <i class="fas fa-clipboard-check text-sm"></i>
+                        </div>
+                        <span class="font-semibold text-main text-xs">Control de Asistencia</span>
+                    </Link>
+
+                    <Link
                         v-if="can('attendance.view') || can('attendance.manage')"
                         href="/attendance"
                         class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
@@ -483,7 +606,7 @@
                     </Link>
 
                     <Link
-                        v-if="can('reports.generate')"
+                        v-if="can('reports.boletines') || can('reports.sabanas') || can('reports.students_list')"
                         href="/reports"
                         class="p-4 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] hover:border-[#003399]/35 dark:hover:border-[#7BA8FF]/40 flex flex-col items-center gap-2.5 text-center group transition"
                     >
@@ -542,18 +665,38 @@ const props = defineProps({
 })
 
 const isAdminOrSuperAdmin = computed(() => {
-    return userRoles.value.includes('SuperAdmin') || userRoles.value.includes('Administrador')
+    return [
+        'SuperAdmin',
+        'Administrador',
+        'Director',
+        'Subdirector Académico',
+        'Subdirector Administrativo',
+        'Coordinador de Evaluación y Control de Estudios',
+    ].some(r => userRoles.value.includes(r))
+})
+
+const isCoordinatorOnly = computed(() => {
+    return userRoles.value.includes('Coordinador de Año') && !isAdminOrSuperAdmin.value
 })
 
 const isDocenteOnly = computed(() => {
-    return userRoles.value.includes('Docente') && !isAdminOrSuperAdmin.value
+    return userRoles.value.includes('Docente') && !isAdminOrSuperAdmin.value && !isCoordinatorOnly.value
 })
 
 const primaryRoleName = computed(() => {
     if (userRoles.value.includes('SuperAdmin')) return 'Super Administrador'
     if (userRoles.value.includes('Administrador')) return 'Administrador'
+    if (userRoles.value.includes('Director')) return 'Director'
+    if (userRoles.value.includes('Subdirector Académico')) return 'Subdirector Académico'
+    if (userRoles.value.includes('Subdirector Administrativo')) return 'Subdirector Administrativo'
+    if (userRoles.value.includes('Coordinador de Evaluación y Control de Estudios')) return 'Control de Estudios'
+    if (userRoles.value.includes('Coordinador de Año')) {
+        return props.stats.coordinated_levels_label
+            ? `Coordinador · ${props.stats.coordinated_levels_label}`
+            : 'Coordinador de Año'
+    }
     if (userRoles.value.includes('Docente')) return 'Portal Docente'
-    if (userRoles.value.includes('Secretaria')) return 'Control de Estudios'
+    if (userRoles.value.includes('Secretaria')) return 'Secretaría'
     return 'Usuario'
 })
 
@@ -593,12 +736,12 @@ const adminCards = computed(() => [
         title: 'Estudiantes Activos',
         value: props.stats.total_students ?? 0,
         icon: 'cap',
-        badge: 'Total',
+        badge: isCoordinatorOnly.value ? 'Año' : 'Total',
         badgeClass: 'bg-[var(--inst-primary-soft)] text-inst',
         iconClass: 'kpi-icon-primary',
         cardAccent: '',
         footerColor: 'text-inst',
-        subtitle: 'Matrícula general',
+        subtitle: isCoordinatorOnly.value ? (props.stats.coordinated_levels_label || 'Año asignado') : 'Matrícula general',
     },
     {
         title: 'Inscritos en Año',
@@ -609,7 +752,7 @@ const adminCards = computed(() => [
         iconClass: 'kpi-icon-success',
         cardAccent: 'card-kpi-success',
         footerColor: 'text-[var(--status-success-text)]',
-        subtitle: 'Año activo',
+        subtitle: isCoordinatorOnly.value ? 'Matrícula del año' : 'Año activo',
     },
     {
         title: 'Año Escolar',

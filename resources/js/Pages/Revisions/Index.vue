@@ -8,13 +8,24 @@ const props = defineProps({
     activeYear: { type: Object, default: null },
     schoolYears: { type: Array, default: () => [] },
     allLapsesClosed: { type: Boolean, default: false },
+    isCoordinator: { type: Boolean, default: false },
+    coordinatedGradeLevels: { type: Array, default: () => [] },
 })
 
 const selectedYearId = ref(props.activeYear?.id)
-const gradeLevelId = ref('')
+const gradeLevelId = ref(
+    props.isCoordinator && props.coordinatedGradeLevels?.length === 1
+        ? props.coordinatedGradeLevels[0].id
+        : ''
+)
+const isLoading = ref(false)
 const sectionName = ref('')
 
 const gradeLevels = computed(() => {
+    if (props.isCoordinator && props.coordinatedGradeLevels?.length > 0) {
+        return props.coordinatedGradeLevels
+    }
+
     const uniqueLevels = []
     const levelIds = new Set()
     
@@ -27,6 +38,10 @@ const gradeLevels = computed(() => {
     })
     
     return uniqueLevels.sort((a, b) => a.order_num - b.order_num)
+})
+
+const isGradeLevelLocked = computed(() => {
+    return props.isCoordinator && (gradeLevels.value?.length ?? 0) === 1 && Boolean(gradeLevelId.value)
 })
 
 const sections = computed(() => {
@@ -57,7 +72,16 @@ const filteredLoads = computed(() => {
 })
 
 function changeYear() {
-    router.get('/revisions', { school_year_id: selectedYearId.value })
+    router.get('/revisions', { school_year_id: selectedYearId.value }, {
+        preserveState: true,
+        preserveScroll: true,
+        onStart: () => {
+            isLoading.value = true
+        },
+        onFinish: () => {
+            isLoading.value = false
+        },
+    })
 }
 </script>
 
@@ -77,28 +101,30 @@ function changeYear() {
                             <select 
                                 v-model="selectedYearId" 
                                 @change="changeYear"
-                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer"
+                                :disabled="isCoordinator || isLoading"
+                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                             >
                                 <option v-for="year in schoolYears" :key="year.id" :value="year.id">
                                     {{ year.name }} {{ year.is_active ? '— (Año Actual)' : '' }}
                                 </option>
                             </select>
-                            <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                            <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-chevron-down'"></i>
                         </div>
                     </div>
 
                     <!-- Año (Nivel) Selector -->
-                    <div v-if="activeYear && loads.length > 0" class="flex flex-col gap-1 min-w-[170px]">
+                    <div v-if="activeYear && (loads.length > 0 || isCoordinator)" class="flex flex-col gap-1 min-w-[170px]">
                         <label class="text-[10px] font-bold text-muted uppercase tracking-wider ml-1">Filtrar por Año</label>
                         <div class="relative">
                             <select 
                                 v-model="gradeLevelId" 
-                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer"
+                                :disabled="isGradeLevelLocked || isLoading"
+                                class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2.5 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                             >
-                                <option value="">Todos los Años</option>
+                                <option v-if="!isGradeLevelLocked" value="">Todos los Años</option>
                                 <option v-for="lvl in gradeLevels" :key="lvl.id" :value="lvl.id">{{ lvl.name }}</option>
                             </select>
-                            <i class="fas fa-filter absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                            <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isGradeLevelLocked ? 'fa-lock' : 'fa-filter'"></i>
                         </div>
                     </div>
 
@@ -118,6 +144,24 @@ function changeYear() {
                     </div>
                 </div>
             </div>
+
+            <!-- Contenido de Resultados con Loader -->
+            <div class="relative space-y-5">
+                <div
+                    v-if="isLoading"
+                    class="absolute inset-0 z-20 rounded-2xl bg-[var(--ui-bg-main)]/80 backdrop-blur-[2px] flex flex-col items-center justify-start pt-16 px-4"
+                >
+                    <div class="card-modern rounded-2xl px-6 py-5 flex items-center gap-3.5 shadow-lg border border-[var(--ui-border)]">
+                        <svg class="w-5 h-5 animate-spin text-inst shrink-0" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        <div>
+                            <p class="text-xs font-extrabold text-main uppercase tracking-wider">Cargando información...</p>
+                            <p class="text-[11px] text-muted font-medium">Actualizando revisiones</p>
+                        </div>
+                    </div>
+                </div>
 
             <!-- Status Warnings -->
             <div v-if="!activeYear" class="card-modern rounded-2xl bg-[var(--status-warning-soft)] border border-[#FFC107]/30 p-5">
@@ -183,6 +227,7 @@ function changeYear() {
                         </div>
                     </div>
                 </Link>
+            </div>
             </div>
         </div>
     </AppLayout>

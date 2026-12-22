@@ -325,7 +325,7 @@ function toggleNote(rowId) {
                                     {{ !lapse ? 'Bloqueado (Sin Lapso)' : 'Sesión Finalizada' }}
                                 </div>
                                 <button
-                                    v-if="isManualLocked && $can('attendance.coordinate')"
+                                    v-if="isManualLocked && $can('attendance.unlock')"
                                     type="button"
                                     @click="unlockAttendance"
                                     class="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-amber-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl hover:bg-amber-400 transition-all cursor-pointer"

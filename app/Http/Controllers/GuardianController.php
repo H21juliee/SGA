@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\EnrollmentStatus;
 use App\Http\Requests\SaveGuardianRequest;
 use App\Models\Guardian;
+use App\Models\SchoolYear;
 use App\Models\Student;
 use App\Traits\LogsActivity;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +43,37 @@ class GuardianController extends Controller implements \Illuminate\Routing\Contr
             $sort = 'last_name';
         }
 
+        $user = $request->user();
+        $isCoordinator = $user && $user->isYearCoordinatorOnly();
+        $activeYear = $isCoordinator ? SchoolYear::active()->first() : null;
+        $coordinatedLevelIds = ($isCoordinator && $activeYear)
+            ? $user->coordinatedGradeLevelIds($activeYear->id)
+            : [];
+
+        $applyCoordinatorScope = function ($q) use ($isCoordinator, $activeYear, $coordinatedLevelIds): void {
+            if (!$isCoordinator) {
+                return;
+            }
+            if (!$activeYear || empty($coordinatedLevelIds)) {
+                $q->whereRaw('1 = 0');
+                return;
+            }
+
+            $enrollmentScope = function ($eq) use ($activeYear, $coordinatedLevelIds): void {
+                $eq->where('school_year_id', $activeYear->id)
+                    ->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                    ->whereHas('section', function ($sq) use ($coordinatedLevelIds): void {
+                        $sq->whereIn('grade_level_id', $coordinatedLevelIds);
+                    });
+            };
+
+            $q->where(function ($sub) use ($enrollmentScope): void {
+                $sub->whereHas('students', fn ($st) => $st->whereHas('enrollments', $enrollmentScope))
+                    ->orWhereHas('motherStudents', fn ($st) => $st->whereHas('enrollments', $enrollmentScope))
+                    ->orWhereHas('fatherStudents', fn ($st) => $st->whereHas('enrollments', $enrollmentScope));
+            });
+        };
+
         $query = Guardian::query()
             ->select('guardians.*')
             ->selectSub(
@@ -49,11 +82,24 @@ class GuardianController extends Controller implements \Illuminate\Routing\Contr
                         $q->whereColumn('students.guardian_id', 'guardians.id')
                           ->orWhereColumn('students.mother_id', 'guardians.id')
                           ->orWhereColumn('students.father_id', 'guardians.id');
+                    })
+                    ->when($isCoordinator, function ($q) use ($activeYear, $coordinatedLevelIds): void {
+                        if (!$activeYear || empty($coordinatedLevelIds)) {
+                            $q->whereRaw('1 = 0');
+                            return;
+                        }
+                        $q->whereHas('enrollments', function ($eq) use ($activeYear, $coordinatedLevelIds): void {
+                            $eq->where('school_year_id', $activeYear->id)
+                                ->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                                ->whereHas('section', fn ($sq) => $sq->whereIn('grade_level_id', $coordinatedLevelIds));
+                        });
                     }),
                 'linked_students_count'
             )
             ->with(['addressParish.municipality.state', 'birthParish.municipality.state'])
             ->withCount(['students', 'motherStudents', 'fatherStudents']);
+
+        $applyCoordinatorScope($query);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -94,10 +140,10 @@ class GuardianController extends Controller implements \Illuminate\Routing\Contr
                 'direction' => $direction,
             ],
             'stats'     => [
-                'total'     => Guardian::count(),
-                'guardians' => Guardian::has('students')->count(),
-                'mothers'   => Guardian::has('motherStudents')->count(),
-                'fathers'   => Guardian::has('fatherStudents')->count(),
+                'total'     => Guardian::query()->tap($applyCoordinatorScope)->count(),
+                'guardians' => Guardian::has('students')->tap($applyCoordinatorScope)->count(),
+                'mothers'   => Guardian::has('motherStudents')->tap($applyCoordinatorScope)->count(),
+                'fathers'   => Guardian::has('fatherStudents')->tap($applyCoordinatorScope)->count(),
             ],
         ]);
     }
@@ -105,8 +151,15 @@ class GuardianController extends Controller implements \Illuminate\Routing\Contr
     /**
      * Perfil detallado del padre/representante y todos los estudiantes asociados.
      */
-    public function show(Guardian $guardian): Response
+    public function show(Request $request, Guardian $guardian): Response
     {
+        $user = $request->user();
+        $isCoordinator = $user && $user->isYearCoordinatorOnly();
+        $activeYear = $isCoordinator ? SchoolYear::active()->first() : null;
+        $coordinatedLevelIds = ($isCoordinator && $activeYear)
+            ? $user->coordinatedGradeLevelIds($activeYear->id)
+            : [];
+
         $guardian->load([
             'birthParish.municipality.state',
             'addressParish.municipality.state',
@@ -115,16 +168,35 @@ class GuardianController extends Controller implements \Illuminate\Routing\Contr
         $guardian->append(['full_birth_place', 'full_address']);
         $guardian->setAttribute('linked_students_count', $guardian->linkedStudentsCount());
 
-        $linkedStudents = Student::query()
+        $linkedStudentsQuery = Student::query()
             ->where(function ($q) use ($guardian) {
                 $q->where('guardian_id', $guardian->id)
                   ->orWhere('mother_id', $guardian->id)
                   ->orWhere('father_id', $guardian->id);
-            })
+            });
+
+        if ($isCoordinator) {
+            if (!$activeYear || empty($coordinatedLevelIds)) {
+                abort(403, 'No tiene años asignados para consultar este representante.');
+            }
+            $linkedStudentsQuery->whereHas('enrollments', function ($eq) use ($activeYear, $coordinatedLevelIds): void {
+                $eq->where('school_year_id', $activeYear->id)
+                    ->where('status', '!=', EnrollmentStatus::WITHDRAWN->value)
+                    ->whereHas('section', fn ($sq) => $sq->whereIn('grade_level_id', $coordinatedLevelIds));
+            });
+        }
+
+        $linkedStudents = $linkedStudentsQuery
             ->with(['targetGradeLevel', 'enrollments.section.gradeLevel', 'enrollments.schoolYear'])
             ->orderBy('last_name')
             ->orderBy('first_name')
-            ->get()
+            ->get();
+
+        if ($isCoordinator && $linkedStudents->isEmpty()) {
+            abort(403, 'Este representante no tiene estudiantes asociados en su(s) año(s) asignado(s).');
+        }
+
+        $linkedStudents = $linkedStudents
             ->map(function (Student $s) use ($guardian) {
                 $roles = [];
                 if ((int) $s->guardian_id === (int) $guardian->id) {

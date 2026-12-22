@@ -35,13 +35,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $needsCoordinatorAssignment = $user
+            && $user->isYearCoordinatorOnly()
+            && count($user->coordinatedGradeLevelIds()) === 0;
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user() ? $request->user()->only('id', 'name', 'first_name', 'last_name', 'email', 'cedula') : null,
-                'roles' => $request->user() ? $request->user()->getRoleNames() : [],
-                'permissions' => $request->user() ? $request->user()->getAllPermissions()->pluck('name') : [],
+                'user' => $user ? $user->only('id', 'name', 'first_name', 'last_name', 'email', 'cedula') : null,
+                'roles' => $user ? $user->getRoleNames() : [],
+                'permissions' => $user ? $user->getAllPermissions()->pluck('name') : [],
             ],
+            'needs_coordinator_assignment' => $needsCoordinatorAssignment,
             'flash' => [
                 'success'          => fn () => $request->session()->get('success'),
                 'error'            => fn () => $request->session()->get('error'),

@@ -13,13 +13,15 @@ use App\Models\SchoolYear;
 use App\Models\Section;
 use App\Models\Subject;
 use App\Services\Attendance\AttendanceCoordinationService;
+use App\Traits\AuthorizesCoordinatedLevels;
+use App\Traits\ValidatesActiveSchoolYear;
 use App\Traits\ValidatesTeacherLoad;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class AttendanceController extends Controller
 {
-    use ValidatesTeacherLoad;
+    use ValidatesTeacherLoad, AuthorizesCoordinatedLevels, ValidatesActiveSchoolYear;
     public function index(Request $request)
     {
         $user = $request->user();
@@ -75,12 +77,17 @@ class AttendanceController extends Controller
     public function coordination(Request $request, AttendanceCoordinationService $coordinationService)
     {
         $user = $request->user();
-        $schoolYears = SchoolYear::orderBy('start_date', 'desc')->get();
+        $isCoordinator = $user && $user->isYearCoordinatorOnly();
 
-        $selectedYearId = $request->input('school_year_id');
-        $selectedYear = $selectedYearId
-            ? SchoolYear::with('lapses')->findOrFail($selectedYearId)
-            : SchoolYear::active()->with('lapses')->first();
+        $selectedYear = $isCoordinator
+            ? SchoolYear::active()->with('lapses')->first()
+            : ($request->input('school_year_id')
+                ? SchoolYear::with('lapses')->findOrFail($request->input('school_year_id'))
+                : SchoolYear::active()->with('lapses')->first());
+
+        $schoolYears = $isCoordinator
+            ? ($selectedYear ? collect([$selectedYear]) : collect())
+            : SchoolYear::orderBy('start_date', 'desc')->get();
 
         if (!$selectedYear) {
             return Inertia::render('Attendance/Coordination', [
@@ -156,8 +163,11 @@ class AttendanceController extends Controller
             ->whereDate('date', $date)
             ->first();
 
-        // Bloqueado si hay cierre manual O si no hay lapso abierto
-        $isLocked = (bool) $manualLock || !$activeLapse;
+        $section->load(['gradeLevel', 'schoolYear']);
+        $isHistoricalYear = !$section->schoolYear || !$section->schoolYear->is_active || $section->schoolYear->is_closed;
+
+        // Bloqueado si hay cierre manual, si no hay lapso abierto o si el período escolar es histórico/cerrado
+        $isLocked = (bool) $manualLock || !$activeLapse || $isHistoricalYear;
 
         $enrollments = Enrollment::where('section_id', $section->id)
             ->where('school_year_id', $section->school_year_id)
@@ -170,7 +180,7 @@ class AttendanceController extends Controller
             ->sortBy('student.last_name');
 
         return Inertia::render('Attendance/DataGrid', [
-            'section'        => $section->load('gradeLevel'),
+            'section'        => $section,
             'subject'        => $subject,
             'date'           => $date,
             'lapse'          => $activeLapse,
@@ -184,6 +194,7 @@ class AttendanceController extends Controller
     public function history(Request $request, Section $section, Subject $subject, Lapse $lapse)
     {
         $this->authorizeLoad($section->id, $subject->id);
+        $this->authorizeCoordinatedSection($request->user(), $section);
 
         // Obtener todas las fechas únicas de asistencia para esta sesión
         $dates = \App\Models\Attendance::where('subject_id', $subject->id)
@@ -207,13 +218,16 @@ class AttendanceController extends Controller
         // Obtener todos los lapsos del año para el selector
         $allLapses = SchoolYear::active()->first()->lapses;
 
+        $section->load(['gradeLevel', 'schoolYear']);
+
         return Inertia::render('Attendance/History', [
-            'section' => $section->load('gradeLevel'),
+            'section' => $section,
             'subject' => $subject,
             'lapse' => $lapse,
             'allLapses' => $allLapses,
             'dates' => $dates,
             'enrollments' => $enrollments->values(),
+            'isSchoolYearEditable' => (bool) ($section->schoolYear && $section->schoolYear->is_active && !$section->schoolYear->is_closed),
         ]);
     }
 
@@ -234,6 +248,11 @@ class AttendanceController extends Controller
         ]);
 
         $this->authorizeLoad($data['section_id'], $data['subject_id']);
+
+        $section = Section::with('schoolYear')->findOrFail($data['section_id']);
+        if ($errorResponse = $this->ensureSchoolYearEditable($section->schoolYear, $request)) {
+            return $errorResponse;
+        }
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($data, $request, $action): void {
             if (!empty($data['changes'])) {
@@ -262,8 +281,8 @@ class AttendanceController extends Controller
 
     public function unlock(Request $request)
     {
-        if (!$request->user()->can('attendance.coordinate')) {
-            abort(403, 'Acceso restringido a Coordinación y Administración.');
+        if (!$request->user()->can('attendance.unlock')) {
+            abort(403, 'No tiene permisos para reabrir pases de asistencia.');
         }
 
         $data = $request->validate([
@@ -272,7 +291,10 @@ class AttendanceController extends Controller
             'date'       => ['required', 'date'],
         ]);
 
-        $section = Section::findOrFail($data['section_id']);
+        $section = Section::with('schoolYear')->findOrFail($data['section_id']);
+        if ($errorResponse = $this->ensureSchoolYearEditable($section->schoolYear, $request)) {
+            return $errorResponse;
+        }
         if ($request->user()->isYearCoordinatorOnly()) {
             $allowed = in_array((int) $section->grade_level_id, $request->user()->coordinatedGradeLevelIds($section->school_year_id), true);
             if (!$allowed) {
@@ -292,9 +314,12 @@ class AttendanceController extends Controller
     {
         $subjectId = $request->input('subject_id');
         $date = $request->input('date');
-        $enrollment = Enrollment::findOrFail($request->input('enrollment_id'));
+        $enrollment = Enrollment::with('section.schoolYear')->findOrFail($request->input('enrollment_id'));
 
         $this->authorizeLoad($enrollment->section_id, $subjectId);
+        if ($errorResponse = $this->ensureSchoolYearEditable($enrollment->section?->schoolYear, $request)) {
+            return $errorResponse;
+        }
 
         $isLocked = AttendanceLock::where('subject_id', $subjectId)
             ->where('section_id', $enrollment->section_id)
@@ -325,9 +350,12 @@ class AttendanceController extends Controller
 
         // Verificar bloqueo (tomamos el primero para validar la sesion)
         $first = $request->input('changes')[0];
-        $enrollment = Enrollment::findOrFail($first['enrollment_id']);
+        $enrollment = Enrollment::with('section.schoolYear')->findOrFail($first['enrollment_id']);
         
         $this->authorizeLoad($enrollment->section_id, $first['subject_id']);
+        if ($errorResponse = $this->ensureSchoolYearEditable($enrollment->section?->schoolYear, $request)) {
+            return $errorResponse;
+        }
 
         $isLocked = AttendanceLock::where('subject_id', $first['subject_id'])
             ->where('section_id', $enrollment->section_id)
@@ -344,5 +372,33 @@ class AttendanceController extends Controller
         }
 
         return back()->with('success', 'Asistencias guardadas correctamente.');
+    }
+
+    public function adjustFromHistory(Request $request, RecordAttendanceAction $action)
+    {
+        $data = $request->validate([
+            'enrollment_id' => ['required', 'integer', 'exists:enrollments,id'],
+            'subject_id'    => ['required', 'integer', 'exists:subjects,id'],
+            'lapse_id'      => ['required', 'integer', 'exists:lapses,id'],
+            'date'          => ['required', 'date'],
+            'status'        => ['required', 'in:present,absent,late,excused'],
+            'notes'         => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $enrollment = Enrollment::with('section.schoolYear')->findOrFail($data['enrollment_id']);
+
+        $this->authorizeLoad($enrollment->section_id, (int) $data['subject_id']);
+        if ($errorResponse = $this->ensureSchoolYearEditable($enrollment->section?->schoolYear, $request)) {
+            return $errorResponse;
+        }
+        $this->authorizeCoordinatedSection($request->user(), $enrollment->section);
+
+        $notes = trim((string) ($data['notes'] ?? ''));
+        $data['notes'] = $notes !== '' ? $notes : null;
+
+        $dto = AttendanceDTO::fromArray($data);
+        $action->execute($dto);
+
+        return back()->with('success', 'Asistencia actualizada correctamente.');
     }
 }

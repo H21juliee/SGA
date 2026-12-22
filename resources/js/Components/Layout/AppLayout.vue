@@ -57,7 +57,7 @@
                 </div>
 
                 <!-- Menú de navegación por secciones -->
-                <nav class="flex-1 overflow-y-auto custom-scrollbar px-3.5 space-y-4 text-[13.5px] font-medium mt-2 pb-4">
+                <nav v-if="!needsCoordinatorAssignment" class="flex-1 overflow-y-auto custom-scrollbar px-3.5 space-y-4 text-[13.5px] font-medium mt-2 pb-4">
                     <div v-for="section in navigationSections" :key="section.label">
                         <div
                             v-show="!isSidebarCollapsed"
@@ -277,7 +277,41 @@
 
             <!-- Contenido de la Vista -->
             <main class="flex-1">
-                <slot />
+                <div v-if="needsCoordinatorAssignment" class="min-h-[70vh] flex items-center justify-center p-4">
+                    <div class="card-modern rounded-3xl max-w-lg w-full p-8 text-center space-y-5 border border-[var(--ui-border)]">
+                        <div class="w-16 h-16 mx-auto rounded-2xl bg-[var(--status-warning-soft)] text-[var(--status-warning-text)] flex items-center justify-center text-2xl border border-[#FFC107]/25">
+                            <i class="fas fa-user-clock"></i>
+                        </div>
+                        <div class="space-y-2">
+                            <h2 class="text-xl font-extrabold text-main">Asignación de Año Pendiente</h2>
+                            <p class="text-sm text-muted font-medium leading-relaxed">
+                                Tu cuenta tiene el perfil de <strong class="text-main">Coordinador de Año</strong>, pero aún no tienes un año académico asignado para el período escolar activo.
+                            </p>
+                            <p class="text-xs text-muted leading-relaxed">
+                                Solicita a <strong>Dirección</strong> o <strong>Control de Estudios</strong> que te asigne como coordinador en el módulo de <em>Planificación → Años y Secciones</em>. Una vez asignado, recarga esta página para comenzar a operar.
+                            </p>
+                        </div>
+                        <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                            <button
+                                type="button"
+                                @click="router.reload()"
+                                class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider btn-inst flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <i class="fas fa-sync-alt"></i>
+                                Verificar Asignación
+                            </button>
+                            <button
+                                type="button"
+                                @click="logout"
+                                class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#DC3545]/10 text-[#DC3545] dark:text-[#F87171] hover:bg-[#DC3545]/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <i class="fas fa-sign-out-alt"></i>
+                                Cerrar Sesión
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <slot v-else />
             </main>
         </div>
 
@@ -294,7 +328,7 @@
         </Link>
 
         <!-- NAVEGACIÓN INFERIOR MÓVIL (Dock fijo sólido) -->
-        <nav class="md:hidden fixed bottom-0 left-0 right-0 mobile-dock-nav px-3 py-2 z-40 flex justify-around items-center">
+        <nav v-if="!needsCoordinatorAssignment" class="md:hidden fixed bottom-0 left-0 right-0 mobile-dock-nav px-3 py-2 z-40 flex justify-around items-center">
             <Link
                 href="/dashboard"
                 class="mobile-tab flex flex-col items-center justify-center gap-0.5 py-1.5 px-3 w-16"
@@ -398,7 +432,7 @@
             <!-- Contenido del Menú Móvil -->
             <div class="flex-1 overflow-y-auto p-5 space-y-6">
                 <!-- Accesos rápidos en cuadrícula -->
-                <section v-if="mobileQuickGrid.length > 0">
+                <section v-if="!needsCoordinatorAssignment && mobileQuickGrid.length > 0">
                     <h3 class="text-[11px] font-bold text-muted uppercase tracking-wider mb-3 flex items-center gap-2">
                         <span class="w-1.5 h-3.5 rounded-full bg-[#003399] dark:bg-[#3B76F6]"></span>
                         Gestión Académica
@@ -431,7 +465,8 @@
                 </section>
 
                 <!-- Secciones completas de navegación -->
-                <section v-for="section in navigationSections" :key="'mob-' + section.label">
+                <template v-if="!needsCoordinatorAssignment">
+                    <section v-for="section in navigationSections" :key="'mob-' + section.label">
                     <h3 class="text-[11px] font-bold text-muted uppercase tracking-wider mb-2 flex items-center gap-2">
                         <span class="w-1.5 h-3.5 rounded-full bg-[#003399] dark:bg-[#3B76F6]"></span>
                         {{ section.label }}
@@ -510,6 +545,7 @@
                         </template>
                     </div>
                 </section>
+                </template>
 
                 <section class="border-t border-[var(--ui-border)] pt-4">
                     <button
@@ -559,7 +595,7 @@ watch(
     () => page.props.flash,
     (nextFlash) => {
         if (!nextFlash) return
-        if (nextFlash.success) {
+        if (nextFlash.success && !nextFlash.temp_credentials) {
             Toast.fire({ icon: 'success', title: nextFlash.success })
         }
         if (nextFlash.error) {
@@ -579,6 +615,7 @@ defineProps({
 const isSidebarCollapsed = ref(false)
 const isMobileMenuOpen = ref(false)
 const openMenu = ref(null)
+const needsCoordinatorAssignment = computed(() => Boolean(page.props.needs_coordinator_assignment))
 
 onMounted(() => {
     try {
@@ -640,7 +677,7 @@ const navigationSections = computed(() => {
                     show: can('attendance.view') || can('attendance.coordinate'),
                     children: [
                         { name: 'Pase de Lista', href: '/attendance', show: can('attendance.view') },
-                        { name: 'Control', href: '/attendance/coordination', show: can('attendance.coordinate') },
+                        { name: 'Control', href: '/attendance/coordination', show: can('attendance.coordinate'), activePrefixes: can('attendance.view') ? [] : ['/attendance/history'] },
                     ],
                 },
                 {
@@ -649,8 +686,8 @@ const navigationSections = computed(() => {
                     show: can('grades.view') || can('revisions.view') || can('council.view'),
                     children: [
                         { name: 'Notas', href: '/grades', show: can('grades.view') },
-                        { name: 'Revisiones', href: '/revisions', show: can('revisions.view') },
                         { name: 'Ajuste de Consejo', href: '/admin/council-adjustments', show: can('council.view') },
+                        { name: 'Revisiones', href: '/revisions', show: can('revisions.view') },
                     ],
                 },
             ],
@@ -661,21 +698,21 @@ const navigationSections = computed(() => {
                 {
                     name: 'Planificación',
                     icon: 'calendar',
-                    show: can('school_years.view') || can('sections.view') || can('subjects.view') || can('academic_load.view'),
+                    show: can('school_years.view') || can('sections.view') || can('subjects.view') || can('subjects.manage') || can('pensum.manage') || can('academic_load.view') || can('creation_groups.view') || can('creation_groups.manage') || can('creation_groups.enroll') || can('creation_groups.delete'),
                     children: [
                         { name: 'Períodos Escolares', href: '/admin/school-years', show: can('school_years.view') },
                         { name: 'Años y Secciones', href: '/admin/sections', show: can('sections.manage') || can('sections.view') },
-                        { name: 'Pensum y Materias', href: '/admin/pensum', show: can('subjects.manage') || can('subjects.view') },
+                        { name: 'Pensum y Materias', href: '/admin/pensum', show: can('subjects.manage') || can('subjects.view') || can('pensum.manage') },
                         { name: 'Carga Académica', href: '/admin/academic-loads', show: can('academic_load.view') },
-                        { name: 'Grupos de Creación', href: '/admin/creation-groups', show: can('academic_load.view') },
+                        { name: 'Grupos de Creación', href: '/admin/creation-groups', show: can('creation_groups.view') || can('creation_groups.manage') || can('creation_groups.enroll') || can('creation_groups.delete') },
                     ],
                 },
-                { name: 'Documentos PDF', href: '/reports', icon: 'reports', show: can('reports.view') || can('reports.sabanas') || can('reports.students_list') || can('reports.boletines') || can('reports.generate') },
+                { name: 'Documentos PDF', href: '/reports', icon: 'reports', show: can('reports.boletines') || can('reports.sabanas') || can('reports.students_list') },
                 {
                     name: 'Estadísticas',
                     href: '/analytics',
                     icon: 'analytics',
-                    show: Boolean(page.props.statistics_module_enabled) && can('reports.generate'),
+                    show: Boolean(page.props.statistics_module_enabled) && can('analytics.view'),
                 },
             ],
         },
@@ -814,13 +851,20 @@ function isStandardActive(item) {
 }
 
 function isChildActive(child, parentItem) {
+    if (child.show === false) {
+        return false
+    }
     const current = getCurrentPath()
     if (current === child.href) {
+        return true
+    }
+    if (child.activePrefixes?.some((prefix) => current === prefix || current.startsWith(prefix + '/'))) {
         return true
     }
     if (current.startsWith(child.href + '/')) {
         const hasMoreSpecificSibling = parentItem.children?.some(
             (sibling) =>
+                sibling.show !== false &&
                 sibling.href !== child.href &&
                 sibling.href.length > child.href.length &&
                 (current === sibling.href || current.startsWith(sibling.href + '/'))

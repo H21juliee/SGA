@@ -71,8 +71,17 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::middleware(['permission:attendance.coordinate'])->group(function () {
             Route::get('/coordination', [AttendanceController::class, 'coordination'])->name('coordination');
             Route::get('/coordination/subject-detail', [AttendanceController::class, 'coordinationSubjectDetail'])->name('coordination.subject-detail');
-            Route::delete('/lock', [AttendanceController::class, 'unlock'])->name('unlock');
         });
+
+        Route::delete('/lock', [AttendanceController::class, 'unlock'])->name('unlock')->middleware('permission:attendance.unlock');
+
+        Route::patch('/history-adjust', [AttendanceController::class, 'adjustFromHistory'])
+            ->name('history-adjust')
+            ->middleware('permission:attendance.unlock');
+
+        Route::get('/history/{section}/{subject}/{lapse}', [AttendanceController::class, 'history'])
+            ->name('history')
+            ->middleware('permission:attendance.view|attendance.coordinate');
 
         Route::middleware(['permission:attendance.view'])->group(function () {
             Route::get('/', [AttendanceController::class, 'index'])->name('index');
@@ -80,12 +89,11 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
             Route::patch('/', [AttendanceController::class, 'update'])->name('update')->middleware('permission:attendance.manage');
             Route::post('/batch', [AttendanceController::class, 'batchUpdate'])->name('batch')->middleware('permission:attendance.manage');
             Route::post('/lock', [AttendanceController::class, 'lock'])->name('lock')->middleware('permission:attendance.manage');
-            Route::get('/history/{section}/{subject}/{lapse}', [AttendanceController::class, 'history'])->name('history');
         });
     });
 
-    // Documentos PDF (Boletas, Sábanas y Listas)
-    Route::prefix('reports')->name('reports.')->middleware(['permission:reports.view|reports.sabanas|reports.students_list|reports.boletines|reports.generate'])->group(function () {
+    // Documentos PDF (Boletas, Sábanas y Nóminas)
+    Route::prefix('reports')->name('reports.')->middleware(['permission:reports.boletines|reports.sabanas|reports.students_list'])->group(function () {
         Route::get('/', [\App\Http\Controllers\ReportController::class, 'index'])->name('index');
         Route::get('/download/{enrollment}', [\App\Http\Controllers\ReportController::class, 'downloadReportCard'])->name('download');
         Route::get('/download-batch/{section}', [\App\Http\Controllers\ReportController::class, 'downloadBatchReportCards'])->name('download-batch');
@@ -94,10 +102,10 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     });
 
     // Estadísticas y Dashboard Analítico (Configurable vía STATISTICS_MODULE_ENABLED)
-    Route::prefix('analytics')->name('analytics.')->middleware(['statistics.enabled', 'permission:reports.generate'])->group(function () {
+    Route::prefix('analytics')->name('analytics.')->middleware(['statistics.enabled', 'permission:analytics.view'])->group(function () {
         Route::get('/', [\App\Http\Controllers\AnalyticsController::class, 'index'])->name('index');
-        Route::get('/export/excel', [\App\Http\Controllers\AnalyticsController::class, 'exportExcel'])->name('export.excel');
-        Route::get('/export/pdf', [\App\Http\Controllers\AnalyticsController::class, 'exportPdf'])->name('export.pdf');
+        Route::get('/export/excel', [\App\Http\Controllers\AnalyticsController::class, 'exportExcel'])->name('export.excel')->middleware('permission:analytics.export');
+        Route::get('/export/pdf', [\App\Http\Controllers\AnalyticsController::class, 'exportPdf'])->name('export.pdf')->middleware('permission:analytics.export');
     });
 
     // Módulo de Administración (Solo roles autorizados)

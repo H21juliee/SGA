@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
         $admin = User::updateOrCreate(
             ['email' => 'admin@sge.test'],
             [
-                'name' => 'Administrador SGA',
+                'name' => 'Administrador LEMBRA',
                 'password' => bcrypt('password'),
                 'cedula' => 'V-00000000',
                 'is_active' => true,
@@ -32,17 +32,17 @@ class DatabaseSeeder extends Seeder
         );
         $admin->assignRole('SuperAdmin');
 
-        // Crear Administrador (Rol secundario)
-        $administrador = User::updateOrCreate(
+        // Crear Director de prueba
+        $director = User::updateOrCreate(
             ['email' => 'admin_secundario@sge.test'],
             [
-                'name' => 'Director SGA',
+                'name' => 'Director LEMBRA',
                 'password' => bcrypt('password'),
                 'cedula' => 'V-11111111',
                 'is_active' => true,
             ]
         );
-        $administrador->assignRole('Administrador');
+        $director->assignRole('Director');
 
         // Crear Docente de prueba
         $docente = User::updateOrCreate(

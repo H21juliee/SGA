@@ -12,80 +12,123 @@ class RolePermissionSeeder extends Seeder
     {
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
-        $permissions = [
-            'students.view', 'students.create', 'students.edit', 'students.delete', 'students.import',
-            'enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.delete', 'enrollments.update_status', 'enrollments.transfer',
-            'attendance.view', 'attendance.manage', 'attendance.lock', 'attendance.coordinate',
-            'grades.view', 'grades.edit',
-            'revisions.view', 'revisions.edit',
-            'council.view', 'council.manage', 'council.batch_update',
-            'school_years.view', 'school_years.manage', 'school_years.toggle', 'school_years.toggle_lapse', 'school_years.promote',
-            'sections.view', 'sections.manage',
-            'subjects.view', 'subjects.manage', 'subjects.import',
-            'academic_load.view', 'academic_load.manage', 'academic_load.assign',
-            'reports.generate', 'reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines',
-            'teachers.import',
-            'users.view', 'users.manage', 'users.reset_password',
-            'roles.view', 'roles.manage',
-            'settings.manage',
-            'audit.view',
-        ];
+        $this->call(PermissionSeeder::class);
 
-        foreach ($permissions as $permission) {
-            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
-        }
+        // Eliminar permisos obsoletos si existen en BD
+        Permission::whereIn('name', ['council.batch_update', 'enrollments.edit', 'reports.view', 'reports.generate', 'students.delete', 'attendance.lock'])
+            ->where('guard_name', 'web')
+            ->delete();
 
-        // SuperAdmin
+        // SuperAdmin (Administrador LEMBRA — acceso total al sistema, roles y auditoría)
         $superAdmin = Role::firstOrCreate(['name' => 'SuperAdmin', 'guard_name' => 'web']);
         $superAdmin->syncPermissions(Permission::all());
 
-        // Administrador (Todo menos roles y auditoría — solo SuperAdmin ve el log)
-        $admin = Role::firstOrCreate(['name' => 'Administrador', 'guard_name' => 'web']);
-        $admin->syncPermissions(
-            collect($permissions)->reject(fn($p) => in_array($p, ['roles.view', 'roles.manage', 'audit.view']))->toArray()
-        );
+        // Eliminar el rol legacy "Administrador" si no tiene usuarios asignados
+        Role::where('name', 'Administrador')
+            ->where('guard_name', 'web')
+            ->whereDoesntHave('users')
+            ->delete();
 
-        // Docente (Foco en lo académico)
-        $docente = Role::firstOrCreate(['name' => 'Docente', 'guard_name' => 'web']);
-        $docente->syncPermissions([
-            'attendance.view', 'attendance.manage', 'attendance.lock',
-            'grades.view', 'grades.edit',
+        // Director (Máxima autoridad del plantel)
+        $director = Role::firstOrCreate(['name' => 'Director', 'guard_name' => 'web']);
+        $director->syncPermissions([
+            'students.view', 'enrollments.view',
+            'attendance.view', 'attendance.coordinate',
+            'grades.view', 'revisions.view', 'council.view',
+            'school_years.view', 'school_years.manage', 'school_years.toggle', 'school_years.toggle_lapse', 'school_years.promote',
+            'sections.view', 'sections.manage',
+            'subjects.view', 'academic_load.view',
+            'reports.boletines', 'reports.sabanas', 'reports.students_list',
+            'analytics.view', 'analytics.export',
+            'users.view', 'users.manage', 'users.reset_password',
+            'settings.manage',
         ]);
 
-        // Secretaria (Foco en administración estudiantil e inscripciones)
-        $secretaria = Role::firstOrCreate(['name' => 'Secretaria', 'guard_name' => 'web']);
-        $secretaria->syncPermissions([
-            'students.view', 'students.create', 'students.edit', 'students.delete', 'students.import',
-            'enrollments.update_status', 'enrollments.transfer',
-            'enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.delete',
-            'attendance.view', 'attendance.manage', 'attendance.lock', 'attendance.coordinate',
+        // Subdirector Académico (Ámbito pedagógico, planificación curricular y supervisión evaluativa)
+        $subdirectorAcademico = Role::firstOrCreate(['name' => 'Subdirector Académico', 'guard_name' => 'web']);
+        $subdirectorAcademico->syncPermissions([
+            'students.view', 'enrollments.view',
+            'attendance.coordinate', 'attendance.unlock',
             'grades.view',
             'revisions.view',
-            'school_years.view',
+            'council.view', 'council.manage',
+            'school_years.view', 'school_years.toggle_lapse',
             'sections.view', 'sections.manage',
-            'subjects.view', 'subjects.manage',
+            'subjects.view', 'subjects.manage', 'pensum.manage',
             'academic_load.view', 'academic_load.manage', 'academic_load.assign',
-            'school_years.manage', 'school_years.toggle', 'school_years.promote', 'school_years.toggle_lapse', 'academic_load.assign',
-            'reports.generate', 'reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines',
+            'creation_groups.view', 'creation_groups.manage', 'creation_groups.enroll', 'creation_groups.delete',
+            'reports.boletines', 'reports.sabanas', 'reports.students_list',
+            'analytics.view', 'analytics.export',
         ]);
 
-        // Inscripción (Mesa de recepción de recaudos y registro de nuevos estudiantes)
+        // Subdirector Administrativo (Matrícula, movimientos, expedientes y estadísticas)
+        $subdirectorAdmin = Role::firstOrCreate(['name' => 'Subdirector Administrativo', 'guard_name' => 'web']);
+        $subdirectorAdmin->syncPermissions([
+            'students.view', 'students.create', 'students.edit',
+            'enrollments.view', 'enrollments.create', 'enrollments.update_status', 'enrollments.transfer',
+            'attendance.coordinate',
+            'grades.view',
+            'school_years.view', 'sections.view', 'subjects.view', 'academic_load.view',
+            'reports.boletines', 'reports.sabanas', 'reports.students_list',
+            'analytics.view', 'analytics.export',
+        ]);
+
+        // Coordinador de Evaluación y Control de Estudios (Operación técnica del departamento)
+        $coordControlEstudios = Role::firstOrCreate(['name' => 'Coordinador de Evaluación y Control de Estudios', 'guard_name' => 'web']);
+        $coordControlEstudios->syncPermissions([
+            'students.view', 'students.edit', 'students.import', 'students.subject_debts',
+            'enrollments.view',
+            'attendance.coordinate',
+            'grades.view', 'grades.edit',
+            'revisions.view', 'revisions.edit',
+            'council.view', 'council.manage',
+            'school_years.view',
+            'sections.view',
+            'subjects.view',
+            'academic_load.view',
+            'creation_groups.view',
+            'teachers.import',
+            'reports.boletines', 'reports.sabanas', 'reports.students_list',
+            'analytics.view', 'analytics.export',
+            'users.view',
+        ]);
+
+        // Coordinador de Año (Seguimiento de matrícula, asistencia y rendimiento por nivel)
+        $coordinador = Role::firstOrCreate(['name' => 'Coordinador de Año', 'guard_name' => 'web']);
+        $coordinador->syncPermissions([
+            'students.view', 'students.edit',
+            'enrollments.view', 'enrollments.create', 'enrollments.delete', 'enrollments.update_status', 'enrollments.transfer',
+            'sections.view', 'subjects.view', 'academic_load.view', 'creation_groups.view',
+            'attendance.coordinate', 'attendance.unlock',
+            'grades.view', 'revisions.view', 'council.view',
+            'reports.sabanas', 'reports.students_list',
+        ]);
+
+        // Secretaria (Consulta general de información académica/estudiantil e impresión de nóminas)
+        $secretaria = Role::firstOrCreate(['name' => 'Secretaria', 'guard_name' => 'web']);
+        $secretaria->syncPermissions([
+            'students.view',
+            'enrollments.view',
+            'attendance.coordinate',
+            'grades.view', 'revisions.view', 'council.view',
+            'school_years.view', 'sections.view', 'subjects.view', 'academic_load.view', 'creation_groups.view',
+            'reports.students_list',
+            'analytics.view',
+        ]);
+
+        // Docente (Foco en pase de lista, calificaciones y consulta de revisiones)
+        $docente = Role::firstOrCreate(['name' => 'Docente', 'guard_name' => 'web']);
+        $docente->syncPermissions([
+            'attendance.view', 'attendance.manage',
+            'grades.view', 'grades.edit',
+            'revisions.view',
+        ]);
+
+        // Inscripción (Rol específico asignable para mesas/jornadas de inscripción)
         $inscripcion = Role::firstOrCreate(['name' => 'Inscripción', 'guard_name' => 'web']);
         $inscripcion->syncPermissions([
             'students.view', 'students.create', 'students.edit',
-        ]);
-
-        // Coordinador de Año (Gestión de matrícula, cupos y secciones por año escolar)
-        $coordinador = Role::firstOrCreate(['name' => 'Coordinador de Año', 'guard_name' => 'web']);
-        $coordinador->syncPermissions([
-            'students.view', 'students.create', 'students.edit',
-            'enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.update_status', 'enrollments.transfer',
-            'sections.view',
-            'school_years.view',
-            'attendance.coordinate',
-            'reports.view',
-            'reports.sabanas',
-            'reports.students_list',
+            'enrollments.view',
         ]);
     }
 }

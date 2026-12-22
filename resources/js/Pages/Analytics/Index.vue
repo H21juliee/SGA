@@ -185,7 +185,7 @@ const exportPdfUrl = computed(() => {
                     </div>
 
                     <!-- Action buttons -->
-                    <div class="flex items-center gap-2.5">
+                    <div v-if="$can('analytics.export')" class="flex items-center gap-2.5">
                         <a
                             :href="exportExcelUrl"
                             target="_blank"

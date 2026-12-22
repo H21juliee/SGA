@@ -297,7 +297,6 @@ class SystemLabels
 
             // Importación Masiva
             'students.import' => 'Importar estudiantes desde Excel/CSV',
-            'subjects.import' => 'Importar materias desde Excel/CSV',
             'teachers.import' => 'Importar docentes desde Excel/CSV',
 
             // Administración

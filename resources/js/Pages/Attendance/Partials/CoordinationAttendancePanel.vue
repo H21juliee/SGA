@@ -2,7 +2,6 @@
 import { ref, computed, watch } from 'vue'
 import { Link, router } from '@inertiajs/vue3'
 import axios from 'axios'
-import Swal from 'sweetalert2'
 
 const props = defineProps({
     coordinationData: { type: Object, required: true },
@@ -17,6 +16,12 @@ const selectedLapseId = ref(props.coordinationData?.filters?.lapse_id || '')
 const selectedGradeLevelId = ref(props.coordinationData?.filters?.grade_level_id || '')
 const selectedSectionId = ref(props.coordinationData?.filters?.section_id || '')
 const loadStatusFilter = ref('all')
+const isLoading = ref(false)
+
+const isCoordinator = computed(() => Boolean(props.coordinationData?.isCoordinator))
+const isGradeLevelLocked = computed(() => {
+    return isCoordinator.value && (props.coordinationData?.gradeLevels?.length ?? 0) === 1 && Boolean(selectedGradeLevelId.value)
+})
 
 // Acordeones colapsados por defecto en móvil
 const showMobileFilters = ref(false)
@@ -98,6 +103,12 @@ function applyFilters(resetSection = false) {
         preserveState: true,
         preserveScroll: true,
         replace: true,
+        onStart: () => {
+            isLoading.value = true
+        },
+        onFinish: () => {
+            isLoading.value = false
+        },
     })
 }
 
@@ -188,36 +199,6 @@ function formatShortDate(dateStr) {
     if (parts.length !== 3) return dateStr
     return `${parts[2]}/${parts[1]}`
 }
-
-function unlockDailySession(item) {
-    Swal.fire({
-        title: '¿Reabrir Pase de Asistencia?',
-        text: `Se habilitará nuevamente la edición de ${item.subject_name} (${item.grade_level} · ${item.section_name}) para el ${selectedDate.value}.`,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Sí, reabrir',
-        cancelButtonText: 'Cancelar',
-        buttonsStyling: false,
-        customClass: {
-            popup: 'rounded-3xl border-2 border-slate-100 shadow-2xl',
-            title: 'text-xl font-black text-slate-800',
-            htmlContainer: 'text-slate-500 font-medium',
-            confirmButton: 'px-6 py-3 bg-amber-500 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg hover:bg-amber-400 transition-all mx-2',
-            cancelButton: 'px-6 py-3 bg-slate-500 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg hover:bg-slate-400 transition-all mx-2'
-        }
-    }).then((result) => {
-        if (result.isConfirmed) {
-            router.delete('/attendance/lock', {
-                data: {
-                    subject_id: item.subject_id,
-                    section_id: item.section_id,
-                    date: selectedDate.value,
-                },
-                preserveScroll: true,
-            })
-        }
-    })
-}
 </script>
 
 <template>
@@ -281,7 +262,8 @@ function unlockDailySession(item) {
                             <select
                                 v-model="selectedYearId"
                                 @change="applyFilters(true)"
-                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                                :disabled="isCoordinator || isLoading"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                             >
                                 <option v-for="year in schoolYears" :key="year.id" :value="year.id">
                                     {{ year.name }} {{ year.is_active ? '— (Actual)' : '' }}
@@ -317,9 +299,10 @@ function unlockDailySession(item) {
                             <select
                                 v-model="selectedGradeLevelId"
                                 @change="applyFilters(true)"
-                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
+                                :disabled="isGradeLevelLocked || isLoading"
+                                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed"
                             >
-                                <option value="">Todos los Niveles</option>
+                                <option v-if="!isGradeLevelLocked" value="">Todos los Niveles</option>
                                 <option v-for="g in coordinationData.gradeLevels" :key="g.id" :value="String(g.id)">
                                     {{ g.name }}
                                 </option>
@@ -345,6 +328,24 @@ function unlockDailySession(item) {
                 </div>
             </div>
         </div>
+
+        <!-- Contenido de Resultados con Skeleton Loader -->
+        <div class="relative space-y-5">
+            <div
+                v-if="isLoading"
+                class="absolute inset-0 z-20 rounded-2xl bg-[var(--ui-bg-main)]/80 backdrop-blur-[2px] flex flex-col items-center justify-start pt-16 px-4"
+            >
+                <div class="card-modern rounded-2xl px-6 py-5 flex items-center gap-3.5 shadow-lg border border-[var(--ui-border)]">
+                    <svg class="w-5 h-5 animate-spin text-inst shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    <div>
+                        <p class="text-xs font-extrabold text-main uppercase tracking-wider">Cargando información...</p>
+                        <p class="text-[11px] text-muted font-medium">Actualizando registros de asistencia</p>
+                    </div>
+                </div>
+            </div>
 
         <!-- ================================================================ -->
         <!-- MODO 1: POR FECHA (DIARIO)                                       -->
@@ -520,31 +521,17 @@ function unlockDailySession(item) {
                                 Pendiente
                             </span>
 
-                            <div class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl border border-slate-100">
+                            <div
+                                v-if="item.active_lapse_id"
+                                class="flex items-center gap-1.5 bg-slate-50 p-1 rounded-xl border border-slate-100"
+                            >
                                 <Link
-                                    v-if="item.active_lapse_id"
                                     :href="`/attendance/history/${item.section_id}/${item.subject_id}/${item.active_lapse_id}`"
                                     class="w-8 h-8 rounded-lg bg-white text-slate-500 hover:text-primary-600 hover:bg-primary-50 border border-slate-200 flex items-center justify-center transition-all"
                                     title="Ver Historial de la Materia"
                                 >
                                     <i class="fas fa-history text-[11px]"></i>
                                 </Link>
-                                <Link
-                                    :href="`/attendance/${item.section_id}?subject_id=${item.subject_id}&date=${selectedDate}`"
-                                    class="w-8 h-8 rounded-lg bg-white text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 border border-slate-200 flex items-center justify-center transition-all"
-                                    title="Ir a Pase de Lista"
-                                >
-                                    <i class="fas fa-check-double text-[11px]"></i>
-                                </Link>
-                                <button
-                                    v-if="item.is_locked"
-                                    type="button"
-                                    @click="unlockDailySession(item)"
-                                    class="w-8 h-8 rounded-lg bg-white text-amber-600 hover:bg-amber-50 border border-amber-200 flex items-center justify-center transition-all cursor-pointer"
-                                    title="Reabrir Pase de Asistencia"
-                                >
-                                    <i class="fas fa-unlock text-[11px]"></i>
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -801,5 +788,6 @@ function unlockDailySession(item) {
                 </div>
             </div>
         </template>
+        </div>
     </div>
 </template>

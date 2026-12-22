@@ -23,18 +23,22 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
     private function groupedPermissions(): array
     {
         $groups = [
-            'Estudiantes — Directorio y Registro' => ['students.view', 'students.create', 'students.edit', 'students.delete'],
-            'Estudiantes — Matriculación'         => ['enrollments.view', 'enrollments.create', 'enrollments.edit', 'enrollments.delete', 'enrollments.update_status', 'enrollments.transfer'],
-            'Asistencia'                          => ['attendance.view', 'attendance.manage', 'attendance.lock'],
+            'Estudiantes — Directorio y Registro' => ['students.view', 'students.create', 'students.edit'],
+            'Estudiantes — Materias Pendientes'   => ['students.subject_debts'],
+            'Estudiantes — Matriculación'         => ['enrollments.view', 'enrollments.create', 'enrollments.delete', 'enrollments.update_status', 'enrollments.transfer'],
+            'Asistencias — Pase de Lista'         => ['attendance.view', 'attendance.manage'],
+            'Asistencias — Control'               => ['attendance.coordinate', 'attendance.unlock'],
             'Calificaciones — Notas'              => ['grades.view', 'grades.edit'],
             'Calificaciones — Revisiones'         => ['revisions.view', 'revisions.edit'],
-            'Calificaciones — Ajuste de Consejo'  => ['council.view', 'council.manage', 'council.batch_update'],
+            'Calificaciones — Ajuste de Consejo'  => ['council.view', 'council.manage'],
             'Planificación — Períodos Escolares'  => ['school_years.view', 'school_years.manage', 'school_years.toggle', 'school_years.toggle_lapse', 'school_years.promote'],
             'Planificación — Años y Secciones'    => ['sections.view', 'sections.manage'],
-            'Planificación — Materias'            => ['subjects.view', 'subjects.manage'],
+            'Planificación — Pensum y Materias'   => ['subjects.view', 'subjects.manage', 'pensum.manage'],
             'Planificación — Carga Académica'     => ['academic_load.view', 'academic_load.manage', 'academic_load.assign'],
-            'Documentos PDF y Estadísticas'       => ['reports.view', 'reports.sabanas', 'reports.students_list', 'reports.boletines', 'reports.generate'],
-            'Importación Masiva'                  => ['students.import', 'subjects.import', 'teachers.import'],
+            'Planificación — Grupos de Creación' => ['creation_groups.view', 'creation_groups.manage', 'creation_groups.enroll', 'creation_groups.delete'],
+            'Documentos PDF'                      => ['reports.boletines', 'reports.sabanas', 'reports.students_list'],
+            'Estadísticas'                        => ['analytics.view', 'analytics.export'],
+            'Importación Masiva'                  => ['students.import', 'teachers.import'],
             'Administración — Usuarios'           => ['users.view', 'users.manage', 'users.reset_password'],
             'Administración — Roles y Permisos'   => ['roles.view', 'roles.manage'],
             'Administración — Configuración'      => ['settings.manage'],
@@ -58,12 +62,11 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
             'students.view' => 'Ver directorio de estudiantes',
             'students.create' => 'Registrar nuevo estudiante (Inscripción)',
             'students.edit' => 'Editar datos del estudiante',
-            'students.delete' => 'Retirar / Eliminar estudiante',
+            'students.subject_debts' => 'Ver y gestionar materias pendientes / arrastre',
             
             // Estudiantes — Matriculación
             'enrollments.view' => 'Ver matriculación por sección',
             'enrollments.create' => 'Matricular estudiante en sección',
-            'enrollments.edit' => 'Editar matrícula',
             'enrollments.delete' => 'Eliminar matrícula',
             'enrollments.update_status' => 'Cambiar estado de matrícula (retirado, etc)',
             'enrollments.transfer' => 'Transferir de sección',
@@ -71,7 +74,8 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
             // Asistencia
             'attendance.view' => 'Ver asistencia',
             'attendance.manage' => 'Registrar / Editar asistencia',
-            'attendance.lock' => 'Bloquear asistencia',
+            'attendance.coordinate' => 'Ver control de asistencias',
+            'attendance.unlock' => 'Reabrir / Desbloquear asistencia',
             
             // Calificaciones
             'grades.view' => 'Ver notas',
@@ -80,7 +84,6 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
             'revisions.edit' => 'Cargar / Editar revisiones',
             'council.view' => 'Ver ajuste de consejo',
             'council.manage' => 'Ajustar nota de consejo',
-            'council.batch_update' => 'Guardado masivo de ajustes de consejo',
             
             // Planificación
             'school_years.view' => 'Ver períodos escolares',
@@ -91,22 +94,28 @@ class RoleController extends Controller implements \Illuminate\Routing\Controlle
             
             'sections.view' => 'Ver años, secciones y coordinadores',
             'sections.manage' => 'Gestionar secciones y coordinadores de año',
-            'subjects.view' => 'Ver materias',
-            'subjects.manage' => 'Crear / Editar materias',
+            'subjects.view' => 'Ver Pensum y Materias',
+            'subjects.manage' => 'Gestionar materias del pensum',
+            'pensum.manage' => 'Gestionar planes de estudio',
             'academic_load.view' => 'Ver carga académica docente',
             'academic_load.manage' => 'Crear / Editar carga académica',
             'academic_load.assign' => 'Asignación rápida de carga docente',
+            'creation_groups.view' => 'Ver grupos de creación y sus integrantes',
+            'creation_groups.manage' => 'Crear y editar grupos de creación',
+            'creation_groups.enroll' => 'Gestionar integrantes de grupos de creación',
+            'creation_groups.delete' => 'Eliminar grupos sin integrantes',
             
-            // Reportes
-            'reports.generate'      => 'Generar estadísticas y reportes generales',
-            'reports.view'          => 'Acceder al módulo de Documentos PDF',
-            'reports.sabanas'       => 'Imprimir sábanas de calificaciones por sección',
-            'reports.students_list' => 'Imprimir listas de estudiantes por sección',
-            'reports.boletines'     => 'Ver y descargar boletines de calificaciones',
+            // Documentos PDF
+            'reports.boletines'     => 'Imprimir boletines de calificaciones',
+            'reports.sabanas'       => 'Imprimir sábanas de calificaciones',
+            'reports.students_list' => 'Imprimir nóminas de estudiantes',
+
+            // Estadísticas
+            'analytics.view'   => 'Visualizar el panel de estadísticas',
+            'analytics.export' => 'Imprimir y exportar documentos estadísticos',
 
             // Importación Masiva
             'students.import' => 'Importar estudiantes desde Excel/CSV',
-            'subjects.import' => 'Importar materias desde Excel/CSV',
             'teachers.import' => 'Importar docentes desde Excel/CSV',
 
             // Administración

@@ -16,6 +16,8 @@ const props = defineProps({
 })
 
 const schoolYearId = ref(props.filters.school_year_id || '')
+const selectedYear = computed(() => (props.years || []).find(y => Number(y.id) === Number(schoolYearId.value)) || null)
+const isHistoricalYear = computed(() => Boolean(selectedYear.value && (!selectedYear.value.is_active || selectedYear.value.is_closed)))
 const showModal = ref(false)
 const showCoordinatorModal = ref(false)
 const editingSection = ref(null)
@@ -192,22 +194,23 @@ function removeCoordinator(level) {
             <div class="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-end">
                 <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
                     <!-- Selector de Período Escolar -->
-                    <div class="relative flex-1 sm:min-w-[220px]">
+                    <div class="relative flex-1 sm:min-w-[240px]">
                         <select 
                             v-model="schoolYearId" 
                             @change="loadSections" 
-                            class="w-full bg-white border-2 border-slate-100 rounded-2xl px-4 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm"
+                            :disabled="isCoordinator"
+                            class="w-full bg-white border-2 border-slate-100 rounded-2xl pl-4 pr-10 py-3.5 text-slate-700 text-sm font-bold focus:border-primary-400 focus:ring-0 outline-none transition-all appearance-none cursor-pointer shadow-sm disabled:opacity-75 disabled:bg-slate-50 disabled:cursor-not-allowed"
                         >
-                            <option value="">Seleccione Período Escolar</option>
+                            <option v-if="!isCoordinator" value="">Seleccione Período Escolar</option>
                             <option v-for="year in years" :key="year.id" :value="year.id">
                                 Período {{ year.name }} {{ year.is_active ? '(Activo)' : '' }}
                             </option>
                         </select>
-                        <i class="fas fa-calendar absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs"></i>
+                        <i class="fas absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-calendar'"></i>
                     </div>
 
                     <button
-                        v-if="$can('sections.manage') && schoolYearId"
+                        v-if="$can('sections.manage') && schoolYearId && !isHistoricalYear"
                         @click="openCreateModal()"
                         class="flex items-center justify-center gap-2 px-6 py-3.5 bg-primary-600 text-white text-[11px] font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary-600/20 hover:bg-primary-500 hover:-translate-y-0.5 transition-all shrink-0 active:scale-95"
                     >
@@ -275,7 +278,7 @@ function removeCoordinator(level) {
                                     <p class="text-[9px] font-black uppercase tracking-wider text-slate-400 leading-none">Coordinador</p>
                                     <p class="text-xs font-black text-slate-700 truncate leading-tight mt-0.5">{{ level.current_coordinator.name }}</p>
                                 </div>
-                                <div v-if="$can('sections.manage')" class="flex items-center gap-1 ml-1">
+                                <div v-if="$can('sections.manage') && !isHistoricalYear" class="flex items-center gap-1 ml-1">
                                     <button 
                                         @click.stop="openCoordinatorModal(level)" 
                                         class="p-1 text-slate-400 hover:text-primary-600 transition-colors"
@@ -300,7 +303,7 @@ function removeCoordinator(level) {
                                     <span>Sin Coordinador</span>
                                 </span>
                                 <button 
-                                    v-if="$can('sections.manage')"
+                                    v-if="$can('sections.manage') && !isHistoricalYear"
                                     @click.stop="openCoordinatorModal(level)"
                                     class="px-3 py-1 bg-primary-50 hover:bg-primary-600 text-primary-600 hover:text-white border border-primary-200/80 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
                                 >
@@ -310,7 +313,7 @@ function removeCoordinator(level) {
 
                             <!-- Botón Rápido: Crear Sección en este año -->
                             <button
-                                v-if="$can('sections.manage')"
+                                v-if="$can('sections.manage') && !isHistoricalYear"
                                 @click.stop="openCreateModal(level.id)"
                                 class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
                                 title="Crear sección en este año escolar"
@@ -356,7 +359,7 @@ function removeCoordinator(level) {
                                         </div>
                                         <div class="flex gap-1.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition-opacity">
                                             <button 
-                                                v-if="$can('sections.manage')" 
+                                                v-if="$can('sections.manage') && !isHistoricalYear" 
                                                 @click="openEditModal(section)" 
                                                 class="w-8 h-8 rounded-lg bg-slate-50 text-slate-400 hover:bg-primary-50 hover:text-primary-600 transition-all flex items-center justify-center border border-slate-200/80 shadow-xs cursor-pointer" 
                                                 title="Editar Sección"
@@ -364,7 +367,7 @@ function removeCoordinator(level) {
                                                 <i class="fas fa-edit text-xs"></i>
                                             </button>
                                             <button 
-                                                v-if="section.enrollments_count === 0 && section.academic_loads_count === 0" 
+                                                v-if="$can('sections.manage') && !isHistoricalYear && section.enrollments_count === 0 && section.academic_loads_count === 0" 
                                                 @click="destroy(section)" 
                                                 class="w-8 h-8 rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center border border-red-100 shadow-xs cursor-pointer" 
                                                 title="Eliminar Sección"
@@ -401,6 +404,18 @@ function removeCoordinator(level) {
                                                 ]"
                                                 :style="{ width: Math.min(100, Math.round(((section.enrollments_count || 0) / section.capacity) * 100)) + '%' }"
                                             ></div>
+                                        </div>
+
+                                        <!-- Desglose por género -->
+                                        <div class="flex items-center gap-2 pt-0.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100">
+                                                <i class="fas fa-mars text-[9px]"></i>
+                                                M: {{ section.male_enrollments_count || 0 }}
+                                            </span>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-100">
+                                                <i class="fas fa-venus text-[9px]"></i>
+                                                F: {{ section.female_enrollments_count || 0 }}
+                                            </span>
                                         </div>
 
                                         <div class="pt-1 flex items-center justify-between text-[10px]">

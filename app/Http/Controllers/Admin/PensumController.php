@@ -23,18 +23,28 @@ class PensumController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:subjects.view|subjects.manage', only: ['index']),
-            new Middleware('permission:subjects.manage', only: ['storePlan', 'updatePlan', 'destroyPlan', 'storeSubject', 'updateSubject', 'destroySubject']),
+            new Middleware('permission:subjects.view|subjects.manage|pensum.manage', only: ['index']),
+            new Middleware('permission:pensum.manage', only: ['storePlan', 'updatePlan', 'destroyPlan']),
+            new Middleware('permission:subjects.manage', only: ['storeSubject', 'updateSubject', 'destroySubject']),
         ];
     }
 
     public function index(Request $request)
     {
-        $plans = StudyPlan::orderByDesc('is_active')->orderBy('code')->get();
-        $selectedPlanId = $request->input('study_plan_id');
-        $activePlan = $selectedPlanId
-            ? StudyPlan::findOrFail($selectedPlanId)
-            : ($plans->firstWhere('is_active', true) ?? $plans->first());
+        $user = $request->user();
+        $isCoordinator = $user && $user->isYearCoordinatorOnly();
+
+        if ($isCoordinator) {
+            $activePlan = StudyPlan::where('is_active', true)->orderBy('code')->first()
+                ?? StudyPlan::orderByDesc('is_active')->orderBy('code')->first();
+            $plans = $activePlan ? collect([$activePlan]) : collect();
+        } else {
+            $plans = StudyPlan::orderByDesc('is_active')->orderBy('code')->get();
+            $selectedPlanId = $request->input('study_plan_id');
+            $activePlan = $selectedPlanId
+                ? StudyPlan::findOrFail($selectedPlanId)
+                : ($plans->firstWhere('is_active', true) ?? $plans->first());
+        }
 
         $gradeLevels = GradeLevel::orderBy('order_num')->get()->map(function (GradeLevel $level) use ($activePlan) {
             $subjects = Subject::query()
@@ -62,6 +72,7 @@ class PensumController extends Controller implements HasMiddleware
         return Inertia::render('Admin/Pensum/Index', [
             'plans'         => $plans,
             'activePlan'    => $activePlan,
+            'isCoordinator' => $isCoordinator,
             'canDeletePlan' => $activePlan ? $this->isPlanDeletable($activePlan) : false,
             'gradeLevels'   => $gradeLevels,
         ]);

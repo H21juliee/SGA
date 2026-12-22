@@ -8,6 +8,7 @@ const props = defineProps({
     activeYear: { type: Object, default: null },
     selectedYear: { type: Object, default: null },
     schoolYears: { type: Array, default: () => [] },
+    isCoordinator: { type: Boolean, default: false },
     levels: { type: Array, default: () => [] },
     enrollments: { type: Array, default: () => [] },
     filters: { type: Object, default: () => ({}) },
@@ -152,13 +153,14 @@ function downloadBatch() {
                     <select 
                         v-model="schoolYearId" 
                         @change="loadFiltered" 
-                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9"
+                        :disabled="isCoordinator"
+                        class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9 disabled:opacity-75 disabled:cursor-not-allowed"
                     >
                         <option v-for="year in schoolYears" :key="year.id" :value="year.id">
                             {{ year.name }} {{ year.is_active ? '★ (Activo)' : '' }}
                         </option>
                     </select>
-                    <i class="fas fa-calendar-alt absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                    <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-calendar-alt'"></i>
                 </div>
             </div>
 
@@ -183,14 +185,15 @@ function downloadBatch() {
                                 <select 
                                     v-model="schoolYearId" 
                                     @change="loadFiltered" 
+                                    :disabled="isCoordinator"
                                     aria-label="Año Escolar"
-                                    class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9 shadow-xs"
+                                    class="w-full bg-[var(--ui-bg-surface)] border border-[var(--ui-border)] rounded-xl px-3.5 py-2 text-main text-xs font-semibold focus:border-[#003399] dark:focus:border-[#7BA8FF] focus:ring-0 outline-none transition-all appearance-none cursor-pointer pr-9 shadow-xs disabled:opacity-75 disabled:cursor-not-allowed"
                                 >
                                     <option v-for="year in schoolYears" :key="year.id" :value="year.id">
                                         {{ year.name }} {{ year.is_active ? '★ (Activo)' : '' }}
                                     </option>
                                 </select>
-                                <i class="fas fa-calendar-alt absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs"></i>
+                                <i class="fas absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none text-xs" :class="isCoordinator ? 'fa-lock' : 'fa-calendar-alt'"></i>
                             </div>
                         </div>
                     </div>
@@ -254,7 +257,7 @@ function downloadBatch() {
                                                     Sección {{ section.name }}
                                                 </h4>
 
-                                                <template v-if="$can('reports.sabanas') || $can('reports.generate')">
+                                                <template v-if="$can('reports.sabanas')">
                                                     <div class="h-px bg-[var(--ui-border-subtle)] w-full my-3.5"></div>
 
                                                     <div class="p-3 rounded-xl bg-[var(--ui-bg-subtle)] border border-[var(--ui-border)] mb-3.5">
@@ -288,7 +291,7 @@ function downloadBatch() {
                                                     Ver Boletines
                                                 </button>
                                                 <button
-                                                    v-if="$can('reports.students_list') || $can('reports.generate')"
+                                                    v-if="$can('reports.students_list')"
                                                     @click="printStudents(section.id)"
                                                     class="w-full flex items-center justify-center gap-2 py-2.5 btn-inst text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer"
                                                 >
